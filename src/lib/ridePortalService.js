@@ -204,3 +204,59 @@ export async function saveRideToSupabase(ride) {
   if (error) return { synced: false, reason: error.message };
   return { synced: true };
 }
+
+
+// Authenticated Supabase RPC bridge for the secure database workflow.
+// Kept separate from the browser-local demo methods until real sign-in is enabled.
+async function callSecureRideRpc(name, args) {
+  if (!isSupabaseConfigured || !supabase) {
+    throw new Error('Supabase is not configured. Connect the project before using live ride operations.');
+  }
+  const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+  if (sessionError) throw sessionError;
+  if (!sessionData?.session?.user) {
+    throw new Error('Please sign in with a passenger, driver, or police account to use live backend operations.');
+  }
+  const { data, error } = await supabase.rpc(name, args);
+  if (error) throw new Error(error.message || 'Ride portal backend operation failed.');
+  return data;
+}
+
+export const calculateRideFareLive = (distanceKm, at = new Date()) =>
+  callSecureRideRpc('ps05_calculate_fare', { p_distance_km: Number(distanceKm), p_at: at.toISOString() });
+
+export const setDriverAvailabilityLive = (online) =>
+  callSecureRideRpc('ps05_set_driver_availability', { p_online: Boolean(online) });
+
+export const createRideLive = (rideInput) =>
+  callSecureRideRpc('ps05_create_ride', {
+    p_passenger_name: rideInput.passengerName,
+    p_passenger_phone: rideInput.passengerPhone || null,
+    p_pickup_label: rideInput.pickup,
+    p_pickup_lat: Number(rideInput.pickupLat),
+    p_pickup_lng: Number(rideInput.pickupLng),
+    p_destination_label: rideInput.destination,
+    p_destination_lat: Number(rideInput.destinationLat),
+    p_destination_lng: Number(rideInput.destinationLng),
+    p_distance_km: Number(rideInput.distanceKm),
+  });
+
+export const respondToRideLive = (rideId, accepted) =>
+  callSecureRideRpc('ps05_driver_respond', { p_ride_id: rideId, p_accept: Boolean(accepted) });
+
+export const passengerRespondToRideLive = (rideId, confirm) =>
+  callSecureRideRpc('ps05_passenger_respond', { p_ride_id: rideId, p_confirm: Boolean(confirm) });
+
+export const updateRideStatusLive = (rideId, nextStatus) =>
+  callSecureRideRpc('ps05_driver_ride_transition', { p_ride_id: rideId, p_next_status: nextStatus });
+
+export const applyNightPermitLive = (validUntil) =>
+  callSecureRideRpc('ps05_apply_night_permit', { p_valid_until: validUntil });
+
+export const reviewNightPermitLive = (permitId, approved, validUntil, remarks) =>
+  callSecureRideRpc('ps05_review_night_permit', {
+    p_permit_id: permitId,
+    p_approve: Boolean(approved),
+    p_valid_until: validUntil || null,
+    p_remarks: remarks || null,
+  });
