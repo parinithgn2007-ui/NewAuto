@@ -4,10 +4,11 @@ import {
   UserRound, Check, X, AlertTriangle, FileText, History, Navigation,
 } from 'lucide-react';
 import {
-  getRidePortalState, registerPortalDriver, setDriverAvailability,
+  getRidePortalState, registerPortalDriver, registerPortalDriverLive, setDriverAvailability,
   respondToRide, passengerRespondToRide, createDemoRide, updateRideStatus,
   calculateRideFare,
 } from '../lib/ridePortalService';
+import { supabase, isSupabaseConfigured } from '../lib/supabaseClient';
 import { formatCurrency, formatDate } from '../utils/formatters';
 
 const pill = (value) => {
@@ -40,13 +41,51 @@ export default function RidePortalTab({ role, onToast }) {
     catch (error) { onToast?.({ type:'warning', title:'Action blocked', message:error.message }); }
   };
 
-  const submitDriver = (e) => {
+  const submitDriver = async (e) => {
     e.preventDefault();
+    const input = {
+      ...form,
+      photo_name: document.getElementById('driver-photo')?.files?.[0]?.name || '',
+      document_names: Array.from(document.querySelectorAll('.driver-doc'))
+        .map((el) => el.files?.[0]?.name).filter(Boolean),
+    };
+
     try {
-      registerPortalDriver({ ...form, photo_name: document.getElementById('driver-photo')?.files?.[0]?.name || '', document_names: Array.from(document.querySelectorAll('.driver-doc')).map(el => el.files?.[0]?.name).filter(Boolean) });
-      refresh(); setRegisterOpen(false); onToast?.({ type:'success', title:'Driver application submitted', message:'Status: Pending Verification. Police approval is required before going online.' });
-      setForm({ driver_name:'', phone:'', address:'', vehicle_number:'', vehicle_type:'Auto Rickshaw', license_number:'', license_valid_until:'', rc_number:'', insurance_valid_until:'', fitness_valid_until:'' });
-    } catch (error) { onToast?.({ type:'warning', title:'Registration failed', message:error.message }); }
+      const normalizedVehicle = input.vehicle_number.trim().toUpperCase();
+      if (state.drivers.some((d) => d.vehicle_number?.trim().toUpperCase() === normalizedVehicle)) {
+        throw new Error('This auto registration number already exists in the portal.');
+      }
+
+      let liveSynced = false;
+      if (isSupabaseConfigured && supabase) {
+        const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+        if (sessionError) throw sessionError;
+
+        if (sessionData?.session?.user) {
+          await registerPortalDriverLive(input);
+          liveSynced = true;
+        }
+      }
+
+      // Maintain the current local UI model for the demo dashboard.
+      registerPortalDriver(input);
+      refresh();
+      setRegisterOpen(false);
+      onToast?.({
+        type: 'success',
+        title: 'Driver application submitted',
+        message: liveSynced
+          ? 'Registration saved to Supabase and demo portal. Status: Pending Verification.'
+          : 'Demo registration saved locally. Sign in to Supabase to submit a live application.',
+      });
+      setForm({
+        driver_name: '', phone: '', address: '', vehicle_number: '',
+        vehicle_type: 'Auto Rickshaw', license_number: '', license_valid_until: '',
+        rc_number: '', insurance_valid_until: '', fitness_valid_until: '',
+      });
+    } catch (error) {
+      onToast?.({ type: 'warning', title: 'Registration failed', message: error.message });
+    }
   };
 
   const approveDriver = (driver) => {
