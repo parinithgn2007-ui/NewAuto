@@ -127,7 +127,7 @@ export default function Navbar({
                 title={
                   isLive
                     ? 'Connected live to Supabase'
-                    : 'Using local mockData.js fallback'
+                    : 'Using browser-local records'
                 }
                 className={`hidden xl:inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[11px] font-medium ring-1 ${
                   isLive
@@ -140,17 +140,10 @@ export default function Navbar({
                 ) : (
                   <HardDrive className="w-3.5 h-3.5 text-autoamber-300" />
                 )}
-                {isLive ? 'Supabase Live' : 'Demo Store'}
+                {isLive ? 'Supabase Live' : 'Local Records'}
               </span>
 
-              <button
-                type="button"
-                onClick={onResetDemo}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-white/10 px-2.5 py-1.5 text-xs font-medium text-white hover:bg-white/20 ring-1 ring-white/15 transition-colors whitespace-nowrap"
-              >
-                <RotateCcw className="w-3.5 h-3.5" />
-                <span>Reset Demo</span>
-              </button>
+
             </div>
           </div>
         </div>
