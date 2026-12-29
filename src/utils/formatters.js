@@ -58,15 +58,14 @@ export function isPermitExpired(driver) {
 }
 
 export function calculatePrepaidFare(stand, distanceKm, isNight = false) {
+  // PS-05 tariff: ₹40 per 1.5 km, with a 30% night surcharge.
+  // Use the same fare rule for every prepaid stand; do not rely on demo stand rates.
   const km = Math.max(0.5, Number(distanceKm) || 1.5);
-  const baseFare = stand?.baseFare ?? 30;
-  const baseKm = stand?.baseKm ?? 1.5;
-  const perKmRate = stand?.perKmRate ?? 15;
-
-  const extraKm = Math.max(0, km - baseKm);
-  const extraKmCharge = Math.round(extraKm * perKmRate);
-  const baseDistanceFare = baseFare + extraKmCharge;
-  const nightSurcharge = isNight ? Math.round(baseDistanceFare * 0.25) : 0;
+  const baseFare = 40;
+  const baseKm = 1.5;
+  const perKmRate = 40 / 1.5;
+  const baseDistanceFare = Math.round((km / baseKm) * baseFare);
+  const nightSurcharge = isNight ? Math.round(baseDistanceFare * 0.30) : 0;
   const total = baseDistanceFare + nightSurcharge;
 
   return {
@@ -74,8 +73,8 @@ export function calculatePrepaidFare(stand, distanceKm, isNight = false) {
     baseFare,
     baseKm,
     perKmRate,
-    extraKm: Number(extraKm.toFixed(1)),
-    extraKmCharge,
+    extraKm: Number(Math.max(0, km - baseKm).toFixed(1)),
+    extraKmCharge: Math.max(0, baseDistanceFare - baseFare),
     baseDistanceFare,
     nightSurcharge,
     total,
