@@ -9,6 +9,32 @@ as $$
   select coalesce((auth.jwt()->'app_metadata'->>'role') in ('police','admin'), false);
 $$;
 
+alter table public.driver_profiles add column if not exists night_permit_status text not null default 'NOT_APPLIED';
+alter table public.driver_profiles add column if not exists night_permit_valid_until date;
+
+create or replace function public.ps05_set_driver_availability(p_online boolean)
+returns public.driver_profiles language plpgsql security definer set search_path = public
+as $
+declare driver public.driver_profiles%rowtype;
+begin
+  select * into driver from public.driver_profiles where user_id=auth.uid() for update;
+  if not found then raise exception 'Driver profile not found for signed-in account.'; end if;
+  if p_online then
+    if driver.verification_status <> 'VERIFIED' or driver.vehicle_status <> 'APPROVED' then
+      raise exception 'Police verification and vehicle approval are required before going online.';
+    end if;
+    if driver.license_valid_until < current_date or driver.insurance_valid_until < current_date or driver.fitness_valid_until < current_date then
+      raise exception 'One or more required documents have expired.';
+    end if;
+    if exists(select 1 from public.ride_requests where assigned_driver_id=driver.id and status in ('DRIVER_ACCEPTED','PASSENGER_CONFIRMATION_PENDING','CONFIRMED','DRIVER_ARRIVING','IN_PROGRESS')) then
+      raise exception 'Driver has an active ride and cannot go online for new requests.';
+    end if;
+  end if;
+  update public.driver_profiles set online=p_online,available=p_online,updated_at=now() where id=driver.id returning * into driver;
+  return driver;
+end;
+$;
+
 create or replace function public.ps05_calculate_fare(p_distance_km numeric, p_at timestamptz default now())
 returns jsonb language plpgsql stable security definer set search_path = public
 as $$
@@ -42,7 +68,7 @@ create or replace function public.ps05_create_ride(
   p_distance_km numeric
 ) returns uuid language plpgsql security definer set search_path = public
 as $$
-declare ride_id uuid; fare jsonb; d record;
+declare v_ride_id uuid; fare jsonb; d record;
 begin
   if auth.uid() is null then raise exception 'Sign in as a passenger to request a ride.'; end if;
   if length(trim(coalesce(p_passenger_name,''))) < 2 or length(trim(coalesce(p_pickup_label,''))) < 2 or length(trim(coalesce(p_destination_label,''))) < 2 then
@@ -57,7 +83,7 @@ begin
     destination_label,destination_lat,destination_lng,distance_km,fare_breakdown,estimated_fare,status)
   values(auth.uid(),trim(p_passenger_name),trim(p_passenger_phone),trim(p_pickup_label),p_pickup_lat,p_pickup_lng,
     trim(p_destination_label),p_destination_lat,p_destination_lng,p_distance_km,fare,(fare->>'totalFare')::numeric,'OFFERED_TO_DRIVER')
-  returning id into ride_id;
+  returning id into v_ride_id;
   for d in
     select id from public.driver_profiles
     where online and available and verification_status='VERIFIED' and vehicle_status='APPROVED'
@@ -73,13 +99,13 @@ begin
       )) asc
     limit 5
   loop
-    insert into public.ride_offers(ride_id,driver_id) values(ride_id,d.id) on conflict(ride_id,driver_id) do nothing;
+    insert into public.ride_offers(ride_id,driver_id) values(v_ride_id,d.id) on conflict(ride_id,driver_id) do nothing;
   end loop;
-  if not exists(select 1 from public.ride_offers where ride_offers.ride_id=ride_id) then
-    update public.ride_requests set status='EXPIRED' where id=ride_id;
+  if not exists(select 1 from public.ride_offers where ride_offers.ride_id=v_ride_id) then
+    update public.ride_requests set status='EXPIRED' where id=v_ride_id;
     raise exception 'No verified online drivers found within 10 km.';
   end if;
-  return ride_id;
+  return v_ride_id;
 end;
 $$;
 
@@ -209,6 +235,8 @@ create policy "Driver passenger can read offered rides" on public.ride_requests
   );
 
 -- All state-changing operations are routed through the validated functions above.
+revoke all on function public.ps05_set_driver_availability(boolean) from public;
+grant execute on function public.ps05_set_driver_availability(boolean) to authenticated;
 revoke all on function public.ps05_calculate_fare(numeric,timestamptz) from public;
 grant execute on function public.ps05_calculate_fare(numeric,timestamptz) to anon,authenticated;
 revoke all on function public.ps05_create_ride(text,text,text,double precision,double precision,text,double precision,double precision,numeric) from public;
