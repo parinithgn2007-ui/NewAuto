@@ -50,6 +50,7 @@ const VIOLATION_OPTIONS = [
 export default function QrVerificationTab({
   drivers,
   inspections,
+  grievances = [],
   role,
   selectedVehicle,
   onSelectVehicle,
@@ -521,6 +522,14 @@ export default function QrVerificationTab({
                     <strong className="text-navy-800">Traffic Police Officer</strong> or{' '}
                     <strong className="text-navy-800">Admin</strong> above to inspect full records.
                   </span>
+                </div>
+                <div className="mt-4 rounded-xl border border-slate-200 bg-white p-4 text-left space-y-3">
+                  <h4 className="text-sm font-bold text-navy-800">Public Driver Record</h4>
+                  <div className="flex items-center justify-between text-xs"><span className="text-slate-500">Police inspection records</span><strong className="text-navy-800">{vehicleInspections.length}</strong></div>
+                  <div className="flex items-center justify-between text-xs"><span className="text-slate-500">Complaints filed</span><strong className="text-rose-700">{grievances.filter((g) => (g.vehicle_number || '').replace(/[^a-z0-9]/gi, '').toUpperCase() === activeDriver.vehicle_number.replace(/[^a-z0-9]/gi, '').toUpperCase()).length}</strong></div>
+                  <div className="border-t border-slate-100 pt-2"><p className="text-xs font-semibold text-slate-600 mb-2">Police remarks / inspection findings</p>{vehicleInspections.length ? vehicleInspections.slice(0,5).map((ins) => <div key={ins.id} className="border-b last:border-0 border-slate-100 py-2 text-xs"><div className="flex justify-between gap-2"><strong>{ins.result}{ins.violation_type && ins.violation_type !== 'None' ? ` — ${ins.violation_type}` : ''}</strong><span className="text-slate-400">{formatDateTime(ins.inspected_at)}</span></div><p className="mt-1 text-slate-600">{ins.notes || 'No remarks recorded.'}</p></div>) : <p className="text-xs text-slate-500">No police inspection remarks recorded yet.</p>}</div>
+                  <div className="border-t border-slate-100 pt-2"><p className="text-xs font-semibold text-slate-600 mb-2">Complaint status</p>{grievances.filter((g) => (g.vehicle_number || '').replace(/[^a-z0-9]/gi, '').toUpperCase() === activeDriver.vehicle_number.replace(/[^a-z0-9]/gi, '').toUpperCase()).slice(0,5).map((g) => <div key={g.id} className="py-1.5 text-xs"><div className="flex justify-between gap-2"><strong>{g.category || 'Complaint'}</strong><StatusBadge status={g.status} /></div><p className="text-slate-600 mt-1">{g.description}</p>{g.resolution_note && <p className="text-emerald-700 mt-1">Police action: {g.resolution_note}</p>}</div>)}{!grievances.some((g) => (g.vehicle_number || '').replace(/[^a-z0-9]/gi, '').toUpperCase() === activeDriver.vehicle_number.replace(/[^a-z0-9]/gi, '').toUpperCase()) && <p className="text-xs text-slate-500">No complaints recorded.</p>}</div>
+                  <p className="text-[10px] text-slate-400">Public view shows reports in this app's registry, not a live government database.</p>
                 </div>
               </div>
             ) : (
