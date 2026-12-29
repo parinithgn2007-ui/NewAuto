@@ -323,15 +323,12 @@ export default function App() {
           <>
             {activeTab === 'rides' && <RidePortalTab role={role} onToast={addToast} />}
             {activeTab === 'dashboard' && (
-              <DashboardTab
+              <RoleDashboard
                 drivers={drivers}
                 inspections={inspections}
                 grievances={grievances}
                 role={role}
                 onNavigate={setActiveTab}
-                onSelectStandForFare={handleSelectStandForFare}
-                onSelectStandForPermits={handleSelectStandForPermits}
-                onVerifyVehicle={handleVerifyVehicle}
               />
             )}
 
