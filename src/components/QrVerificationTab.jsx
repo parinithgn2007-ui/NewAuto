@@ -163,6 +163,18 @@ export default function QrVerificationTab({
       .sort((a, b) => new Date(b.inspected_at) - new Date(a.inspected_at));
   }, [inspections, activeDriver]);
 
+  const portalReview = useMemo(() => {
+    try {
+      const portal = JSON.parse(window.localStorage.getItem('smg_ps05_ride_portal_v1') || '{}');
+      const norm = value => (value || '').replace(/[^a-z0-9]/gi, '').toUpperCase();
+      return (portal.drivers || []).find(d => norm(d.vehicle_number) === norm(activeDriver?.vehicle_number)) || null;
+    } catch { return null; }
+  }, [activeDriver]);
+  const driverComplaintCount = useMemo(() => {
+    const norm = value => (value || '').replace(/[^a-z0-9]/gi, '').toUpperCase();
+    return grievances.filter(g => norm(g.vehicle_number) === norm(activeDriver?.vehicle_number)).length;
+  }, [grievances, activeDriver]);
+
   const verifyUrl = activeDriver
     ? buildVehicleVerifyUrl(activeDriver.vehicle_number)
     : '';
@@ -464,6 +476,13 @@ export default function QrVerificationTab({
               {activeDriver.night_permit && isValidActive && (
                 <StatusBadge status="Night Permit" label="Night Authorized" size="md" />
               )}
+            </div>
+
+            {/* Driver verification notes and public complaint count */}
+            <div className="mt-4 w-full rounded-xl border border-slate-200 bg-slate-50 p-4 text-left space-y-2">
+              <div className="flex items-center justify-between gap-3 text-xs"><span className="text-slate-500">Police driver verification</span><strong className={portalReview?.police_review_status === 'Rejected' || activeDriver.verification_status === 'Rejected' ? 'text-rose-700' : portalReview?.police_review_status === 'Approved' || activeDriver.verification_status === 'Verified' ? 'text-emerald-700' : 'text-amber-700'}>{portalReview?.police_review_status || activeDriver.verification_status || 'Pending'}</strong></div>
+              <div className="flex items-center justify-between gap-3 text-xs"><span className="text-slate-500">Complaints recorded</span><strong className={driverComplaintCount ? 'text-rose-700' : 'text-emerald-700'}>{driverComplaintCount}</strong></div>
+              <div className="text-xs"><span className="text-slate-500">Police remarks</span><p className="mt-1 font-medium text-navy-800">{portalReview?.police_remarks || activeDriver.police_remarks || 'No police remarks recorded.'}</p></div>
             </div>
 
             {/* Start Ride Button (Citizen Mode) */}
