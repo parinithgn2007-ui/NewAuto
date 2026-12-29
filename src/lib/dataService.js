@@ -20,6 +20,31 @@ function readLocal(key, fallback) {
   }
 }
 
+function readRidePortalDrivers() {
+  try {
+    const portal = JSON.parse(window.localStorage.getItem('smg_ps05_ride_portal_v1') || 'null');
+    if (!Array.isArray(portal?.drivers)) return [];
+    return portal.drivers.map((d) => ({
+      id: d.id, driver_name: d.driver_name, phone: d.phone, address: d.address,
+      vehicle_number: d.vehicle_number, vehicle_type: d.vehicle_type,
+      license_number: d.license_number, license_valid_until: d.license_valid_until,
+      rc_number: d.rc_number, insurance_valid_until: d.insurance_valid_until,
+      verification_status: d.verification_status, vehicle_status: d.vehicle_status,
+      license_status: d.license_status || 'Pending',
+      night_permit_status: d.night_permit_status || 'Not Applied',
+      night_permit_valid_until: d.night_permit_valid_until || null,
+      online: Boolean(d.online), available: Boolean(d.available),
+      created_at: d.created_at, source: 'ride-portal',
+    }));
+  } catch { return []; }
+}
+
+function mergeRidePortalDrivers(drivers) {
+  const portalDrivers = readRidePortalDrivers();
+  const existingIds = new Set(drivers.map((d) => String(d.id)));
+  return [...drivers, ...portalDrivers.filter((d) => !existingIds.has(String(d.id)))];
+}
+
 function writeLocal(key, value) {
   try {
     window.localStorage.setItem(key, JSON.stringify(value));
@@ -83,7 +108,7 @@ export function categorizeGrievance(description = '') {
 export async function loadAllData() {
   if (!isSupabaseConfigured || !supabase) {
     return {
-      drivers: readLocal(STORAGE_KEYS.drivers, []),
+      drivers: mergeRidePortalDrivers(readLocal(STORAGE_KEYS.drivers, [])),
       inspections: readLocal(STORAGE_KEYS.inspections, []),
       grievances: readLocal(STORAGE_KEYS.grievances, []),
       source: 'local',
@@ -115,7 +140,7 @@ export async function loadAllData() {
 
     if (!hasDrivers && !hasInspections && !hasGrievances) {
       return {
-        drivers: readLocal(STORAGE_KEYS.drivers, []),
+        drivers: mergeRidePortalDrivers(readLocal(STORAGE_KEYS.drivers, [])),
         inspections: readLocal(STORAGE_KEYS.inspections, []),
         grievances: readLocal(STORAGE_KEYS.grievances, []),
         source: 'fallback-empty',
@@ -147,7 +172,7 @@ export async function loadAllData() {
   } catch (err) {
     console.warn('[PS-05] Supabase unreachable; loading browser-local records:', err);
     return {
-      drivers: readLocal(STORAGE_KEYS.drivers, []),
+      drivers: mergeRidePortalDrivers(readLocal(STORAGE_KEYS.drivers, [])),
       inspections: readLocal(STORAGE_KEYS.inspections, []),
       grievances: readLocal(STORAGE_KEYS.grievances, []),
       source: 'fallback-error',
@@ -161,6 +186,15 @@ export async function updateDriverPermit(driverId, updates, currentDrivers) {
     d.id === driverId ? { ...d, ...updates } : d
   );
   writeLocal(STORAGE_KEYS.drivers, nextDrivers);
+
+  // Keep matching Ride Portal demo records in sync with police/admin decisions.
+  try {
+    const portal = JSON.parse(window.localStorage.getItem('smg_ps05_ride_portal_v1') || 'null');
+    if (Array.isArray(portal?.drivers)) {
+      portal.drivers = portal.drivers.map((d) => String(d.id) === String(driverId) ? { ...d, ...updates } : d);
+      window.localStorage.setItem('smg_ps05_ride_portal_v1', JSON.stringify(portal));
+    }
+  } catch { /* Main dashboard updates remain saved. */ }
 
   let synced = false;
   if (isSupabaseConfigured && supabase) {
