@@ -18,7 +18,7 @@ create table if not exists public.driver_profiles (
   insurance_document_path text,
   insurance_valid_until date not null,
   fitness_document_path text,
-  fitness_valid_until date not null,
+  fitness_valid_until date,
   verification_status text not null default 'PENDING_VERIFICATION'
     check (verification_status in ('PENDING_VERIFICATION','VERIFIED','REJECTED','SUSPENDED')),
   vehicle_status text not null default 'PENDING'
