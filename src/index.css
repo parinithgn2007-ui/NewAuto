@@ -122,3 +122,9 @@
 .animate-toast-in {
   animation: toastSlideIn 0.22s ease-out forwards;
 }
+
+
+/* Reusable controls for driver/passenger portal forms */
+.field { @apply block w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm font-normal text-slate-900 outline-none focus:border-autoamber-500 focus:ring-2 focus:ring-autoamber-200; }
+.btn-primary { @apply inline-flex items-center justify-center rounded-lg bg-navy-800 px-4 py-2.5 text-sm font-bold text-white hover:bg-navy-700 disabled:opacity-50; }
+.btn-secondary { @apply inline-flex items-center justify-center rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-bold text-slate-700 hover:bg-slate-50; }
