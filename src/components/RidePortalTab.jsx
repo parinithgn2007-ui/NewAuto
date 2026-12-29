@@ -26,6 +26,8 @@ export default function RidePortalTab({ role, onToast }) {
   const [rideForm, setRideForm] = useState({ passengerName:'Demo Passenger', passengerPhone:'9000000000', pickup:'KSRTC Bus Stand, Shivamogga', destination:'Gopi Circle, Shivamogga', distanceKm:'2.4' });
   const [permitDate, setPermitDate] = useState('');
   const [permitRemark, setPermitRemark] = useState('');
+  const [driverReviewId, setDriverReviewId] = useState('');
+  const [driverReviewRemark, setDriverReviewRemark] = useState('');
   const refresh = () => setState(getRidePortalState());
   const currentDriver = state.drivers.find(d => d.id === driverId) || state.drivers[0];
   const incoming = state.rides.filter(r => r.status === 'OFFERED_TO_DRIVER' && (!r.driver_id || r.driver_id === driverId));
@@ -88,12 +90,23 @@ export default function RidePortalTab({ role, onToast }) {
     }
   };
 
-  const approveDriver = (driver) => {
+  const decideDriverVerification = (driver, approved) => {
+    if (!driverReviewRemark.trim() && !approved) {
+      return onToast?.({ type:'warning', title:'Rejection reason required', message:'Add police inspection remarks before rejecting this application.' });
+    }
     const next = getRidePortalState();
     const target = next.drivers.find(d => d.id === driver.id);
-    target.verification_status = 'Verified'; target.vehicle_status = 'Approved'; target.license_status = 'Verified';
-    localStorage.setItem('smg_ps05_ride_portal_v1', JSON.stringify(next)); refresh();
-    onToast?.({ type:'success', title:'Driver and vehicle approved', message:driver.vehicle_number });
+    if (!target) return;
+    target.verification_status = approved ? 'Verified' : 'Rejected';
+    target.vehicle_status = approved ? 'Approved' : 'Rejected';
+    target.license_status = approved ? 'Verified' : 'Rejected';
+    target.police_review_status = approved ? 'Approved' : 'Rejected';
+    target.police_remarks = driverReviewRemark.trim() || 'Documents and driver details inspected; approved.';
+    target.police_reviewed_at = new Date().toISOString();
+    target.police_reviewed_by = 'Demo Traffic Police';
+    localStorage.setItem('smg_ps05_ride_portal_v1', JSON.stringify(next));
+    setDriverReviewId(''); setDriverReviewRemark(''); refresh();
+    onToast?.({ type:approved?'success':'warning', title:approved?'Driver verification approved':'Driver verification rejected', message:`${driver.vehicle_number} • ${target.police_remarks}` });
   };
 
   const applyPermit = () => {
@@ -164,7 +177,7 @@ export default function RidePortalTab({ role, onToast }) {
         <div className="bg-white border rounded-2xl p-6 shadow-card"><h3 className="font-bold flex items-center gap-2"><MoonStar className="w-5 h-5 text-autoamber-600"/> Night-duty authorization</h3><p className="text-sm mt-2">Night rides after 10 PM require a valid police-approved permit.</p><div className="flex flex-wrap items-end gap-3 mt-4"><label className="text-sm font-semibold">Requested validity until<input type="date" className="field mt-1" value={permitDate} onChange={e=>setPermitDate(e.target.value)}/></label><button className="btn-primary" onClick={applyPermit}>Apply for night permit</button></div><p className="text-sm mt-3">Current permit status: {currentDriver?.night_permit_status} • Valid until {formatDate(currentDriver?.night_permit_valid_until)}</p>{state.permits.filter(p=>p.driver_id===driverId).map(p=><div key={p.id} className="border-t mt-3 pt-3 text-sm">{p.vehicle_number} requested until {formatDate(p.requested_until)} — {pill(p.status)}</div>)}</div>
       </div>}
 
-      {view==='police' && <div className="grid lg:grid-cols-2 gap-6"><div className="bg-white border rounded-2xl p-6 shadow-card"><h3 className="font-bold flex items-center gap-2"><ShieldCheck className="w-5 h-5"/> Pending driver and vehicle review</h3>{state.drivers.filter(d=>d.verification_status!=='Verified'||d.vehicle_status!=='Approved').map(d=><div key={d.id} className="border rounded-xl p-4 mt-3"><div className="flex justify-between"><b>{d.driver_name}</b>{pill(d.verification_status)}</div><p className="text-sm mt-1">{d.phone} • {d.vehicle_number} • DL {d.license_number}</p><p className="text-xs text-slate-500 mt-1">Insurance {formatDate(d.insurance_valid_until)}</p><button className="btn-primary mt-3" onClick={()=>approveDriver(d)}>Approve driver & vehicle</button></div>)}</div><div className="bg-white border rounded-2xl p-6 shadow-card"><h3 className="font-bold flex items-center gap-2"><FileText className="w-5 h-5"/> Night permit applications</h3><textarea className="field mt-3" placeholder="Officer remarks (optional)" value={permitRemark} onChange={e=>setPermitRemark(e.target.value)}/>{state.permits.filter(p=>p.status==='Pending').map(p=><div key={p.id} className="border rounded-xl p-4 mt-3"><b>{p.vehicle_number}</b><p className="text-sm mt-1">Requested until {formatDate(p.requested_until)}</p><div className="flex gap-2 mt-3"><button className="btn-primary" onClick={()=>policePermit(p,true)}>Approve</button><button className="btn-secondary" onClick={()=>policePermit(p,false)}>Reject</button></div></div>)}</div></div>}
+      {view==='police' && <div className="grid lg:grid-cols-2 gap-6"><div className="bg-white border rounded-2xl p-6 shadow-card"><h3 className="font-bold flex items-center gap-2"><ShieldCheck className="w-5 h-5"/> Driver verification • inspect before decision</h3>{state.drivers.filter(d=>d.verification_status!=='Verified'&&d.verification_status!=='Rejected').map(d=><div key={d.id} className="border rounded-xl p-4 mt-3"><div className="flex justify-between"><b>{d.driver_name}</b>{pill(d.verification_status)}</div><p className="text-sm mt-1">{d.phone} • {d.vehicle_number} • {d.vehicle_type}</p><p className="text-sm mt-1">Address: {d.address||'Not provided'} • DL: {d.license_number||'—'} (valid until {formatDate(d.license_valid_until)})</p><p className="text-sm mt-1">RC: {d.rc_number||'—'} • Insurance valid until {formatDate(d.insurance_valid_until)}</p><p className="text-xs text-slate-500 mt-2">Photo: {d.photo_name||'Not uploaded'} • Documents: {(d.document_names||[]).join(', ')||'No document filenames saved'}</p><button className="btn-primary mt-3" onClick={()=>{setDriverReviewId(d.id);setDriverReviewRemark(d.police_remarks||'');}}>Inspect application</button>{driverReviewId===d.id&&<div className="mt-4 rounded-xl bg-slate-50 border p-4"><h4 className="font-bold">Police inspection remarks</h4><p className="text-xs text-slate-500 mt-1">Review the submitted details and document filenames before deciding. Demo mode does not store actual uploaded file bytes.</p><textarea required className="field mt-3" placeholder="Record inspection findings / reason" value={driverReviewRemark} onChange={e=>setDriverReviewRemark(e.target.value)}/><div className="flex flex-wrap gap-2 mt-3"><button className="btn-primary" onClick={()=>decideDriverVerification(d,true)}>Approve verification</button><button className="btn-secondary" onClick={()=>decideDriverVerification(d,false)}>Reject application</button><button className="btn-secondary" onClick={()=>setDriverReviewId('')}>Cancel</button></div></div>}</div>)}</div><div className="bg-white border rounded-2xl p-6 shadow-card"><h3 className="font-bold flex items-center gap-2"><FileText className="w-5 h-5"/> Night permit applications</h3><textarea className="field mt-3" placeholder="Officer remarks (optional)" value={permitRemark} onChange={e=>setPermitRemark(e.target.value)}/>{state.permits.filter(p=>p.status==='Pending').map(p=><div key={p.id} className="border rounded-xl p-4 mt-3"><b>{p.vehicle_number}</b><p className="text-sm mt-1">Requested until {formatDate(p.requested_until)}</p><div className="flex gap-2 mt-3"><button className="btn-primary" onClick={()=>policePermit(p,true)}>Approve</button><button className="btn-secondary" onClick={()=>policePermit(p,false)}>Reject</button></div></div>)}</div></div>}
       <div className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-xl p-4 flex gap-2"><AlertTriangle className="w-4 h-4 shrink-0 mt-0.5"/> Current ride workflow is browser-local demo state to validate the UI and lifecycle. Supabase persistence, authenticated user ownership, live geo-matching, secure file uploads and realtime notifications require the backend migration and project configuration before production use.</div>
     </section>
   );
