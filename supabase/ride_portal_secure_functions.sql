@@ -9,7 +9,8 @@ as $$
   select coalesce((auth.jwt()->'app_metadata'->>'role') in ('police','admin'), false);
 $$;
 
-alter table public.driver_profiles alter column fitness_valid_until drop not null;\nalter table public.driver_profiles add column if not exists night_permit_status text not null default 'NOT_APPLIED';
+alter table public.driver_profiles alter column fitness_valid_until drop not null;
+alter table public.driver_profiles add column if not exists night_permit_status text not null default 'NOT_APPLIED';
 alter table public.driver_profiles add column if not exists night_permit_valid_until date;
 
 create or replace function public.ps05_register_driver(
@@ -265,7 +266,9 @@ create policy "Driver passenger can read offered rides" on public.ride_requests
   );
 
 -- All state-changing operations are routed through the validated functions above.
-revoke all on function public.ps05_register_driver(text,text,text,text,text,date,text,text,text,text,text,date,text,date) from public;\ngrant execute on function public.ps05_register_driver(text,text,text,text,text,date,text,text,text,text,text,date,text,date) to authenticated;\nrevoke all on function public.ps05_set_driver_availability(boolean) from public;
+revoke all on function public.ps05_register_driver(text,text,text,text,text,date,text,text,text,text,text,date,text,date) from public;
+grant execute on function public.ps05_register_driver(text,text,text,text,text,date,text,text,text,text,text,date,text,date) to authenticated;
+revoke all on function public.ps05_set_driver_availability(boolean) from public;
 grant execute on function public.ps05_set_driver_availability(boolean) to authenticated;
 revoke all on function public.ps05_calculate_fare(numeric,timestamptz) from public;
 grant execute on function public.ps05_calculate_fare(numeric,timestamptz) to anon,authenticated;
