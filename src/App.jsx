@@ -94,8 +94,8 @@ export default function App() {
 
   const handleRoleChange = (nextRole) => {
     setRole(nextRole);
-    if (nextRole === 'driver') setActiveTab('rides');
-    else if (activeTab === 'rides') setActiveTab('dashboard');
+    // Each role opens its own landing workflow instead of retaining another portal's tab.
+    setActiveTab(nextRole === 'driver' ? 'rides' : 'dashboard');
     const meta = DEMO_ROLES.find((r) => r.id === nextRole);
     addToast({
       type: 'info',
