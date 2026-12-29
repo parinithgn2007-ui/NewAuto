@@ -16,7 +16,7 @@ export const isSupabaseConfigured = hasValidUrl && hasValidKey;
 export const supabase = isSupabaseConfigured
   ? createClient(supabaseUrl, supabaseKey, {
       auth: {
-        persistSession: false,
+        persistSession: true,
       },
     })
   : null;
