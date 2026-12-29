@@ -88,7 +88,7 @@ export default function FareCalculatorTab({
         to: cleanDest,
         km: fare.km,
         night: isNight,
-        multiplier: isNight ? 1.25 : 1,
+        multiplier: isNight ? 1.30 : 1,
         totalINR: fare.total,
         issuedAt,
       }),
@@ -119,7 +119,7 @@ export default function FareCalculatorTab({
 
         <div className="inline-flex items-center gap-2 rounded-xl bg-autoamber-50 px-3.5 py-2 text-xs font-semibold text-autoamber-800 ring-1 ring-autoamber-200 self-start sm:self-auto">
           <Moon className="w-3.5 h-3.5 text-autoamber-600" />
-          <span>Night tariff: +25% (1.25×) • 10:00 PM – 5:00 AM</span>
+          <span>Night tariff: +30% (1.30×) • 10:00 PM – 6:00 AM</span>
         </div>
       </div>
 
@@ -261,14 +261,14 @@ export default function FareCalculatorTab({
               </div>
               <div>
                 <p className="text-sm font-semibold">
-                  Night Hours Surcharge (10:00 PM – 5:00 AM)
+                  Night Hours Surcharge (10:00 PM – 6:00 AM)
                 </p>
                 <p
                   className={`text-xs mt-0.5 ${
                     isNight ? 'text-navy-200' : 'text-slate-500'
                   }`}
                 >
-                  Applies +25% (1.25× base distance fare) multiplier for night trips
+                  Applies +30% (1.30× base distance fare) multiplier for night trips
                 </p>
               </div>
             </div>
@@ -277,7 +277,7 @@ export default function FareCalculatorTab({
               type="button"
               role="switch"
               aria-checked={isNight}
-              aria-label="Night Hours Surcharge (10:00 PM – 5:00 AM)"
+              aria-label="Night Hours Surcharge (10:00 PM – 6:00 AM)"
               onClick={() => setIsNight((prev) => !prev)}
               className={`relative inline-flex h-7 w-12 shrink-0 cursor-pointer items-center rounded-full transition-colors ${
                 isNight ? 'bg-autoamber-500' : 'bg-slate-300'
@@ -306,7 +306,7 @@ export default function FareCalculatorTab({
             </div>
             {isNight && (
               <div className="flex justify-between text-xs text-autoamber-700 font-semibold">
-                <span>Night Surcharge (+25%)</span>
+                <span>Night Surcharge (+30%)</span>
                 <span className="tabular-nums">
                   +{formatCurrency(fare.nightSurcharge)}
                 </span>
@@ -423,7 +423,7 @@ export default function FareCalculatorTab({
                             Tariff Slot
                           </span>
                           <span className="font-semibold text-navy-800">
-                            {receipt.isNight ? 'Night (1.25×)' : 'Day Standard'}
+                            {receipt.isNight ? 'Night (1.30×)' : 'Day Standard'}
                           </span>
                         </div>
                         <div>
@@ -466,7 +466,7 @@ export default function FareCalculatorTab({
                     </div>
                     {receipt.isNight && (
                       <div className="flex justify-between text-autoamber-700 font-semibold">
-                        <span>Night Surcharge (+25%)</span>
+                        <span>Night Surcharge (+30%)</span>
                         <span className="tabular-nums">
                           +{formatCurrency(receipt.nightSurcharge)}
                         </span>
