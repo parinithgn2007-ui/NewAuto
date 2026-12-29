@@ -191,7 +191,19 @@ export async function updateDriverPermit(driverId, updates, currentDrivers) {
   try {
     const portal = JSON.parse(window.localStorage.getItem('smg_ps05_ride_portal_v1') || 'null');
     if (Array.isArray(portal?.drivers)) {
-      portal.drivers = portal.drivers.map((d) => String(d.id) === String(driverId) ? { ...d, ...updates } : d);
+      portal.drivers = portal.drivers.map((d) => {
+        if (String(d.id) !== String(driverId)) return d;
+        const next = { ...d, ...updates };
+        if (updates.permit_status === 'Active' && updates.night_permit === true) {
+          next.night_permit_status = 'Approved';
+          next.night_permit_valid_until = updates.permit_valid_until || next.night_permit_valid_until;
+        }
+        if (updates.permit_status === 'Revoked' || updates.night_permit === false) {
+          next.night_permit_status = 'Rejected';
+          next.night_permit_valid_until = null;
+        }
+        return next;
+      });
       window.localStorage.setItem('smg_ps05_ride_portal_v1', JSON.stringify(portal));
     }
   } catch { /* Main dashboard updates remain saved. */ }
