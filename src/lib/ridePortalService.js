@@ -35,27 +35,8 @@ export function calculateRideFare(distanceKm, at = new Date()) {
 }
 
 function seededState() {
-  const now = NOW();
-  return {
-    drivers: [{
-      id: 'drv-demo-01', driver_name: 'Manjunath K. S.', phone: '9845122410',
-      vehicle_number: 'KA-14-A-1042', vehicle_type: 'Auto Rickshaw',
-      license_number: 'KA14-2016-0048219', license_valid_until: '2027-08-15',
-      rc_number: 'KA14-A-1042', insurance_valid_until: '2027-05-20',
-      fitness_valid_until: '2027-08-15', verification_status: 'Verified',
-      vehicle_status: 'Approved', online: true, available: true,
-      night_permit_status: 'Approved', night_permit_valid_until: '2027-06-30',
-      lat: 13.9299, lng: 75.5681, created_at: now,
-    }],
-    rides: [{
-      id: 'ride-demo-01', passenger_name: 'Demo Passenger', passenger_phone: '9000000000',
-      pickup: 'KSRTC Bus Stand, Shivamogga', destination: 'Gopi Circle, Shivamogga',
-      distance_km: 2.4, fare: calculateRideFare(2.4), status: 'OFFERED_TO_DRIVER',
-      driver_id: 'drv-demo-01', created_at: now, expires_at: new Date(Date.now()+120000).toISOString(),
-      driver_response: null, passenger_response: null,
-    }],
-    permits: [],
-  };
+  // Clean first-run state: no invented driver identities or passenger ride requests.
+  return { drivers: [], rides: [], permits: [] };
 }
 
 function readState() {
