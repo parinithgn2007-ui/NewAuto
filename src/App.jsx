@@ -349,6 +349,7 @@ export default function App() {
               <QrVerificationTab
                 drivers={drivers}
                 inspections={inspections}
+                grievances={grievances}
                 role={role}
                 selectedVehicle={selectedVehicle}
                 onSelectVehicle={setSelectedVehicle}
