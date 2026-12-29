@@ -18,7 +18,7 @@ function readLocal(key, fallback) {
     const raw = window.localStorage.getItem(key);
     if (!raw) return clone(fallback);
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) && parsed.length > 0 ? parsed : clone(fallback);
+    return Array.isArray(parsed) ? parsed : clone(fallback);
   } catch {
     return clone(fallback);
   }
@@ -90,11 +90,11 @@ export function categorizeGrievance(description = '') {
 export async function loadAllData() {
   if (!isSupabaseConfigured || !supabase) {
     return {
-      drivers: readLocal(STORAGE_KEYS.drivers, SEED_DRIVERS),
-      inspections: readLocal(STORAGE_KEYS.inspections, SEED_INSPECTIONS),
-      grievances: readLocal(STORAGE_KEYS.grievances, SEED_GRIEVANCES),
+      drivers: readLocal(STORAGE_KEYS.drivers, []),
+      inspections: readLocal(STORAGE_KEYS.inspections, []),
+      grievances: readLocal(STORAGE_KEYS.grievances, []),
       source: 'local',
-      note: 'Running on local mockData.js (add .env.local keys to connect Supabase).',
+      note: 'Local storage mode — records entered in this portal are saved on this browser.',
     };
   }
 
@@ -122,23 +122,23 @@ export async function loadAllData() {
 
     if (!hasDrivers && !hasInspections && !hasGrievances) {
       return {
-        drivers: readLocal(STORAGE_KEYS.drivers, SEED_DRIVERS),
-        inspections: readLocal(STORAGE_KEYS.inspections, SEED_INSPECTIONS),
-        grievances: readLocal(STORAGE_KEYS.grievances, SEED_GRIEVANCES),
+        drivers: readLocal(STORAGE_KEYS.drivers, []),
+        inspections: readLocal(STORAGE_KEYS.inspections, []),
+        grievances: readLocal(STORAGE_KEYS.grievances, []),
         source: 'fallback-empty',
-        note: 'Supabase connected, but tables are empty — showing mockData.js seed records.',
+        note: 'Supabase connected. No records have been created yet.',
       };
     }
 
     const drivers = hasDrivers
       ? driversRes.data
-      : readLocal(STORAGE_KEYS.drivers, SEED_DRIVERS);
+      : readLocal(STORAGE_KEYS.drivers, []);
     const inspections = hasInspections
       ? inspectionsRes.data
-      : readLocal(STORAGE_KEYS.inspections, SEED_INSPECTIONS);
+      : readLocal(STORAGE_KEYS.inspections, []);
     const grievances = hasGrievances
       ? grievancesRes.data
-      : readLocal(STORAGE_KEYS.grievances, SEED_GRIEVANCES);
+      : readLocal(STORAGE_KEYS.grievances, []);
 
     writeLocal(STORAGE_KEYS.drivers, drivers);
     writeLocal(STORAGE_KEYS.inspections, inspections);
@@ -152,13 +152,13 @@ export async function loadAllData() {
       note: 'Connected live to Supabase.',
     };
   } catch (err) {
-    console.warn('[PS-05] Supabase unreachable, falling back to mockData.js:', err);
+    console.warn('[PS-05] Supabase unreachable; loading browser-local records:', err);
     return {
-      drivers: readLocal(STORAGE_KEYS.drivers, SEED_DRIVERS),
-      inspections: readLocal(STORAGE_KEYS.inspections, SEED_INSPECTIONS),
-      grievances: readLocal(STORAGE_KEYS.grievances, SEED_GRIEVANCES),
+      drivers: readLocal(STORAGE_KEYS.drivers, []),
+      inspections: readLocal(STORAGE_KEYS.inspections, []),
+      grievances: readLocal(STORAGE_KEYS.grievances, []),
       source: 'fallback-error',
-      note: 'Supabase unreachable — automatically switched to local mockData.js.',
+      note: 'Supabase unavailable — using browser-local records.',
     };
   }
 }
