@@ -47,8 +47,19 @@ function readRidePortalDrivers() {
 
 function mergeRidePortalDrivers(drivers) {
   const portalDrivers = readRidePortalDrivers();
-  const existingIds = new Set(drivers.map((d) => String(d.id)));
-  return [...drivers, ...portalDrivers.filter((d) => !existingIds.has(String(d.id)))];
+  // Ride Portal is the authoritative demo source for driver verification decisions.
+  // Match by ID OR vehicle registration to avoid stale duplicate records from the
+  // legacy dashboard driver's table showing old "Pending" status after police review.
+  const portalIds = new Set(portalDrivers.map((d) => String(d.id)));
+  const portalVehicles = new Set(
+    portalDrivers.map((d) => String(d.vehicle_number || '').trim().toUpperCase()).filter(Boolean)
+  );
+  const legacyUnique = drivers.filter((d) => {
+    const id = String(d.id);
+    const vehicle = String(d.vehicle_number || '').trim().toUpperCase();
+    return !portalIds.has(id) && (!vehicle || !portalVehicles.has(vehicle));
+  });
+  return [...portalDrivers, ...legacyUnique];
 }
 
 function writeLocal(key, value) {
