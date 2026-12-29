@@ -260,3 +260,21 @@ export const reviewNightPermitLive = (permitId, approved, validUntil, remarks) =
     p_valid_until: validUntil || null,
     p_remarks: remarks || null,
   });
+
+export const registerPortalDriverLive = (input) =>
+  callSecureRideRpc('ps05_register_driver', {
+    p_full_name: input.driver_name,
+    p_mobile: input.phone,
+    p_address: input.address,
+    p_photo_path: input.photo_path || null,
+    p_license_number: input.license_number,
+    p_license_valid_until: input.license_valid_until,
+    p_vehicle_number: input.vehicle_number,
+    p_vehicle_type: input.vehicle_type || 'Auto Rickshaw',
+    p_rc_number: input.rc_number,
+    p_rc_document_path: input.rc_document_path || null,
+    p_insurance_document_path: input.insurance_document_path || null,
+    p_insurance_valid_until: input.insurance_valid_until,
+    p_fitness_document_path: input.fitness_document_path || null,
+    p_fitness_valid_until: input.fitness_valid_until,
+  });
