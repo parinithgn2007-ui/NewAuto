@@ -27,7 +27,16 @@ const PORTALS = {
 export default function RoleDashboard({ role, drivers = [], inspections = [], grievances = [], onNavigate }) {
   const config = PORTALS[role] || PORTALS.citizen;
   const pendingVerification = drivers.filter(d => ['Pending', 'Pending Verification', 'Submitted'].includes(d.verification_status)).length;
-  const pendingNightPermits = drivers.filter(d => ['Pending', 'Pending Review'].includes(d.night_permit_status)).length;
+  // Permit requests are stored as request records in the Ride Portal, not just on
+  // the driver summary. Count the actual pending queue so dashboard and review agree.
+  let pendingNightPermits = drivers.filter(d => ['Pending', 'Pending Review'].includes(d.night_permit_status)).length;
+  try {
+    const portal = JSON.parse(window.localStorage.getItem('smg_ps05_ride_portal_v1') || 'null');
+    if (Array.isArray(portal?.permits)) {
+      const pendingRequests = portal.permits.filter(p => ['Pending', 'Pending Review'].includes(p.status)).length;
+      pendingNightPermits = pendingRequests;
+    }
+  } catch { /* Keep driver summary count if portal storage is unavailable. */ }
   const metrics = [{ label: 'Driver records', value: drivers.length }, { label: 'Inspection records', value: inspections.length }, { label: 'Open grievances', value: grievances.filter(item => item.status === 'Open').length }];
   return <div className="space-y-6">
     <section className="rounded-2xl bg-gradient-to-r from-navy-900 to-navy-700 p-6 sm:p-8 text-white shadow-card">
