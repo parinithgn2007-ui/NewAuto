@@ -14,6 +14,13 @@ import {
 } from 'lucide-react';
 import { DEMO_ROLES } from '../data/mockData';
 
+const ROLE_TABS = {
+  driver: [NAV_TABS[0], NAV_TABS[1], NAV_TABS[4], NAV_TABS[5]],
+  citizen: [NAV_TABS[0], NAV_TABS[2], NAV_TABS[3], NAV_TABS[5]],
+  police: [NAV_TABS[0], NAV_TABS[3], NAV_TABS[4], NAV_TABS[5]],
+  admin: NAV_TABS,
+};
+
 export const NAV_TABS = [
   { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { id: 'rides', label: 'Driver / Ride Portal', icon: CarFront },
@@ -34,6 +41,7 @@ export default function Navbar({
   pendingCount,
 }) {
   const isLive = dataSource === 'supabase';
+  const visibleTabs = ROLE_TABS[role] || ROLE_TABS.citizen;
 
   return (
     <header className="no-print sticky top-0 z-40 bg-navy-800 text-white shadow-md border-b border-navy-900/60">
@@ -80,11 +88,11 @@ export default function Navbar({
 
           {/* Right Controls: Role Switcher + Data Source + Reset */}
           <div className="flex flex-wrap items-center gap-2 w-full lg:w-auto justify-between lg:justify-end">
-            {/* One-Click Demo Role Switcher */}
+            {/* Portal Selection */}
             <div
               className="flex items-center rounded-lg bg-navy-900/75 p-1 ring-1 ring-white/10"
               role="group"
-              aria-label="Demo Role Switcher"
+              aria-label="Portal role preview"
             >
               {DEMO_ROLES.map((r) => {
                 const active = role === r.id;
@@ -148,14 +156,14 @@ export default function Navbar({
         </div>
       </div>
 
-      {/* 5 Navigation Tabs Bar */}
+      {/* Role-specific workflow navigation */}
       <nav
         className="bg-navy-900/50 border-t border-white/10"
         aria-label="Primary Navigation"
       >
         <div className="max-w-7xl mx-auto px-2 sm:px-6 lg:px-8">
           <div className="flex items-center gap-1 overflow-x-auto no-scrollbar">
-            {NAV_TABS.map((tab) => {
+            {visibleTabs.map((tab) => {
               const Icon = tab.icon;
               const isActive = activeTab === tab.id;
               const badgeCount =
