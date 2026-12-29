@@ -257,5 +257,5 @@ export const registerPortalDriverLive = (input) =>
     p_insurance_document_path: input.insurance_document_path || null,
     p_insurance_valid_until: input.insurance_valid_until,
     p_fitness_document_path: input.fitness_document_path || null,
-    p_fitness_valid_until: input.fitness_valid_until,
+    p_fitness_valid_until: input.fitness_valid_until || null,
   });
