@@ -12,6 +12,36 @@ $$;
 alter table public.driver_profiles add column if not exists night_permit_status text not null default 'NOT_APPLIED';
 alter table public.driver_profiles add column if not exists night_permit_valid_until date;
 
+create or replace function public.ps05_register_driver(
+  p_full_name text,p_mobile text,p_address text,p_photo_path text,
+  p_license_number text,p_license_valid_until date,p_vehicle_number text,p_vehicle_type text,
+  p_rc_number text,p_rc_document_path text,p_insurance_document_path text,p_insurance_valid_until date,
+  p_fitness_document_path text,p_fitness_valid_until date
+) returns public.driver_profiles language plpgsql security definer set search_path = public
+as $
+declare driver public.driver_profiles%rowtype;
+begin
+  if auth.uid() is null then raise exception 'Sign in before driver registration.'; end if;
+  if length(trim(coalesce(p_full_name,'')))<2 or length(trim(coalesce(p_mobile,'')))<10 or
+     length(trim(coalesce(p_address,'')))<5 or length(trim(coalesce(p_license_number,'')))<4 or
+     length(trim(coalesce(p_vehicle_number,'')))<5 or length(trim(coalesce(p_rc_number,'')))<4 then
+    raise exception 'Please provide all required driver, license and vehicle details.';
+  end if;
+  if p_license_valid_until<current_date or p_insurance_valid_until<current_date or p_fitness_valid_until<current_date then
+    raise exception 'Required license, insurance and fitness documents must be currently valid.';
+  end if;
+  insert into public.driver_profiles(user_id,full_name,mobile,address,photo_path,license_number,license_valid_until,
+    vehicle_number,vehicle_type,rc_number,rc_document_path,insurance_document_path,insurance_valid_until,
+    fitness_document_path,fitness_valid_until,verification_status,vehicle_status,online,available)
+  values(auth.uid(),trim(p_full_name),trim(p_mobile),trim(p_address),p_photo_path,trim(p_license_number),p_license_valid_until,
+    upper(trim(p_vehicle_number)),coalesce(nullif(trim(p_vehicle_type),''),'Auto Rickshaw'),trim(p_rc_number),
+    p_rc_document_path,p_insurance_document_path,p_insurance_valid_until,p_fitness_document_path,p_fitness_valid_until,
+    'PENDING_VERIFICATION','PENDING',false,false)
+  returning * into driver;
+  return driver;
+end;
+$;
+
 create or replace function public.ps05_set_driver_availability(p_online boolean)
 returns public.driver_profiles language plpgsql security definer set search_path = public
 as $
@@ -146,7 +176,7 @@ $$;
 create or replace function public.ps05_passenger_respond(p_ride_id uuid, p_confirm boolean)
 returns public.ride_requests language plpgsql security definer set search_path = public
 as $$
-declare ride public.ride_requests%rowtype; driver_id uuid;
+declare ride public.ride_requests%rowtype; v_driver_id uuid;
 begin
   select * into ride from public.ride_requests where id=p_ride_id and passenger_user_id=auth.uid() for update;
   if not found or ride.status <> 'PASSENGER_CONFIRMATION_PENDING' then raise exception 'No driver offer is waiting for your confirmation.'; end if;
@@ -155,7 +185,7 @@ begin
     update public.ride_requests set status='CONFIRMED',updated_at=now() where id=ride.id returning * into ride;
   else
     update public.ride_requests set status='REJECTED',assigned_driver_id=null,updated_at=now() where id=ride.id returning * into ride;
-    update public.ride_offers set status='PASSENGER_DECLINED' where ride_id=ride.id and driver_id=driver_id;
+    update public.ride_offers set status='PASSENGER_DECLINED' where ride_id=ride.id and driver_id=v_driver_id;
     update public.driver_profiles set available=online,updated_at=now() where id=driver_id;
   end if;
   return ride;
@@ -167,8 +197,8 @@ returns public.ride_requests language plpgsql security definer set search_path =
 as $$
 declare ride public.ride_requests%rowtype; driver_id uuid;
 begin
-  select dp.id into driver_id from public.driver_profiles dp where dp.user_id=auth.uid();
-  select * into ride from public.ride_requests where id=p_ride_id and assigned_driver_id=driver_id for update;
+  select dp.id into v_driver_id from public.driver_profiles dp where dp.user_id=auth.uid();
+  select * into ride from public.ride_requests where id=p_ride_id and assigned_driver_id=v_driver_id for update;
   if not found then raise exception 'Ride is not assigned to your driver profile.'; end if;
   if not ((ride.status='CONFIRMED' and p_next_status in ('DRIVER_ARRIVING','CANCELLED_BY_DRIVER')) or
           (ride.status='DRIVER_ARRIVING' and p_next_status in ('IN_PROGRESS','CANCELLED_BY_DRIVER')) or
@@ -176,7 +206,7 @@ begin
     raise exception 'Invalid ride status transition from % to %.',ride.status,p_next_status;
   end if;
   update public.ride_requests set status=p_next_status,updated_at=now() where id=ride.id returning * into ride;
-  if p_next_status in ('COMPLETED','CANCELLED_BY_DRIVER') then update public.driver_profiles set available=online,updated_at=now() where id=driver_id; end if;
+  if p_next_status in ('COMPLETED','CANCELLED_BY_DRIVER') then update public.driver_profiles set available=online,updated_at=now() where id=v_driver_id; end if;
   return ride;
 end;
 $$;
@@ -235,7 +265,7 @@ create policy "Driver passenger can read offered rides" on public.ride_requests
   );
 
 -- All state-changing operations are routed through the validated functions above.
-revoke all on function public.ps05_set_driver_availability(boolean) from public;
+revoke all on function public.ps05_register_driver(text,text,text,text,text,date,text,text,text,text,text,date,text,date) from public;\ngrant execute on function public.ps05_register_driver(text,text,text,text,text,date,text,text,text,text,text,date,text,date) to authenticated;\nrevoke all on function public.ps05_set_driver_availability(boolean) from public;
 grant execute on function public.ps05_set_driver_availability(boolean) to authenticated;
 revoke all on function public.ps05_calculate_fare(numeric,timestamptz) from public;
 grant execute on function public.ps05_calculate_fare(numeric,timestamptz) to anon,authenticated;
