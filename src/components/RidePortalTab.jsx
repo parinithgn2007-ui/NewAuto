@@ -21,7 +21,7 @@ const pill = (value) => {
 export default function RidePortalTab({ role, onToast }) {
   const [state, setState] = useState(() => getRidePortalState());
   const [driverId, setDriverId] = useState(() => getRidePortalState().drivers[0]?.id || '');
-  const [view, setView] = useState(role === 'driver' ? 'driver' : 'passenger');
+  const [view, setView] = useState(role === 'driver' ? 'driver' : (role === 'police' || role === 'admin') ? 'police' : 'passenger');
   const [registerOpen, setRegisterOpen] = useState(false);
   const [form, setForm] = useState({ driver_name:'', phone:'', address:'', vehicle_number:'', vehicle_type:'Auto Rickshaw', license_number:'', license_valid_until:'', rc_number:'', insurance_valid_until:'' });
   const [rideForm, setRideForm] = useState({ passengerName:'Demo Passenger', passengerPhone:'9000000000', pickup:'KSRTC Bus Stand, Shivamogga', destination:'Gopi Circle, Shivamogga', distanceKm:'2.4' });
