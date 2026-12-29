@@ -480,7 +480,7 @@ export default function FareCalculatorTab({
                         </span>
                         <span className="text-[11px] text-slate-500">
                           {receipt.isNight
-                            ? 'Includes 1.25× night hours multiplier'
+                            ? 'Includes 1.30× night hours multiplier'
                             : 'Official RTO KA-14 tariff'}
                         </span>
                       </div>
