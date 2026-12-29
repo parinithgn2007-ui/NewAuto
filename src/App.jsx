@@ -6,6 +6,7 @@ import QrVerificationTab from './components/QrVerificationTab';
 import NightPermitsTab from './components/NightPermitsTab';
 import GrievancesTab from './components/GrievancesTab';
 import ToastContainer from './components/ToastContainer';
+import RidePortalTab from './components/RidePortalTab';
 import {
   loadAllData,
   resetLocalDemoData,
@@ -60,7 +61,7 @@ export default function App() {
       setActiveTab('verify');
     } else if (
       tabParam &&
-      ['dashboard', 'fare', 'verify', 'permits', 'grievances'].includes(tabParam)
+      ['dashboard', 'fare', 'verify', 'permits', 'grievances', 'rides'].includes(tabParam)
     ) {
       setActiveTab(tabParam);
     }
@@ -93,6 +94,8 @@ export default function App() {
 
   const handleRoleChange = (nextRole) => {
     setRole(nextRole);
+    if (nextRole === 'driver') setActiveTab('rides');
+    else if (activeTab === 'rides') setActiveTab('dashboard');
     const meta = DEMO_ROLES.find((r) => r.id === nextRole);
     addToast({
       type: 'info',
@@ -318,6 +321,7 @@ export default function App() {
           </div>
         ) : (
           <>
+            {activeTab === 'rides' && <RidePortalTab role={role} onToast={addToast} />}
             {activeTab === 'dashboard' && (
               <DashboardTab
                 drivers={drivers}
