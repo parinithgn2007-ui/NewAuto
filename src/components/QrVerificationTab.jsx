@@ -456,6 +456,9 @@ export default function QrVerificationTab({
               </span>
             </div>
 
+            {/* Driver profile photograph submitted during onboarding */}
+            {portalReview?.photo_data && <img src={portalReview.photo_data} alt={`${activeDriver.driver_name} profile photograph`} className="mx-auto mt-4 h-24 w-24 rounded-full object-cover border-4 border-white shadow-md" />}
+
             {/* Driver Name */}
             <h3 className="text-xl font-bold text-navy-800 mt-4">
               {activeDriver.driver_name}
