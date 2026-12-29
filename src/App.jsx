@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import Navbar from './components/Navbar';
-import DashboardTab from './components/DashboardTab';
+import RoleDashboard from './components/RoleDashboard';
 import FareCalculatorTab from './components/FareCalculatorTab';
 import QrVerificationTab from './components/QrVerificationTab';
 import NightPermitsTab from './components/NightPermitsTab';
