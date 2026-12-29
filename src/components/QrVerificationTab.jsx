@@ -60,6 +60,8 @@ export default function QrVerificationTab({
   onForwardEvidenceToGrievance,
 }) {
   const [searchQuery, setSearchQuery] = useState('');
+  const [scanInput, setScanInput] = useState('');
+  const [scanMessage, setScanMessage] = useState(null);
   const [result, setResult] = useState('Passed');
   const [violationType, setViolationType] = useState('None');
   const [fineAmount, setFineAmount] = useState('0');
@@ -91,11 +93,39 @@ export default function QrVerificationTab({
 
   const activeDriver = useMemo(() => {
     if (selectedVehicle) {
-      const found = drivers.find((d) => d.vehicle_number === selectedVehicle);
-      if (found) return found;
+      // A QR deep-link must never silently fall back to another vehicle.
+      return drivers.find((d) => d.vehicle_number === selectedVehicle) || null;
     }
     return filteredDrivers[0] || drivers[0] || null;
   }, [drivers, filteredDrivers, selectedVehicle]);
+
+  const handleScanLookup = (e) => {
+    e.preventDefault();
+    const raw = scanInput.trim();
+    if (!raw) {
+      setScanMessage({ type: 'error', text: 'Enter a vehicle number or paste the QR verification link.' });
+      return;
+    }
+
+    let vehicleNumber = raw;
+    try {
+      const url = new URL(raw);
+      vehicleNumber = url.searchParams.get('vehicle') || raw;
+    } catch {
+      // Plain vehicle number entered; continue with normalized lookup.
+    }
+    vehicleNumber = decodeURIComponent(vehicleNumber).replace(/[^a-z0-9]/gi, '').toUpperCase();
+    const found = drivers.find(
+      (d) => d.vehicle_number.replace(/[^a-z0-9]/gi, '').toUpperCase() === vehicleNumber
+    );
+    if (!found) {
+      setScanMessage({ type: 'error', text: 'No registered vehicle matches this QR/link or number. Do not assume the vehicle is verified.' });
+      return;
+    }
+    onSelectVehicle(found.vehicle_number);
+    setSearchQuery('');
+    setScanMessage({ type: 'success', text: `Record found: ${found.vehicle_number}. Check permit status and validity below.` });
+  };
 
   // Trigger citizen safety toast once per opened vehicle in Citizen mode
   useEffect(() => {
@@ -218,8 +248,15 @@ export default function QrVerificationTab({
 
   if (!activeDriver) {
     return (
-      <div className="bg-white rounded-xl border border-slate-200 p-8 text-center text-slate-600">
-        No registered vehicles available to verify.
+      <div className="space-y-4">
+        <div className="bg-white rounded-xl border border-slate-200 p-8 text-center text-slate-600">
+          {selectedVehicle
+            ? <>No registered vehicle matches <strong className="font-mono">{selectedVehicle}</strong>. This QR/link is not verified against the current registry.</>
+            : 'No registered vehicles available to verify.'}
+        </div>
+        <button type="button" onClick={() => onSelectVehicle('')} className="rounded-lg bg-navy-800 px-4 py-2 text-sm font-semibold text-white">
+          Return to vehicle registry
+        </button>
       </div>
     );
   }
@@ -255,6 +292,33 @@ export default function QrVerificationTab({
           />
         </div>
       </div>
+
+      {/* QR scan result lookup: accepts a scanned URL or manually entered plate */ }
+      <form onSubmit={handleScanLookup} className="rounded-xl border border-navy-200 bg-navy-50/60 p-4">
+        <label htmlFor="qr-lookup" className="block text-sm font-bold text-navy-800">
+          Verify a scanned QR link or vehicle number
+        </label>
+        <div className="mt-2 flex flex-col sm:flex-row gap-2">
+          <input
+            id="qr-lookup"
+            value={scanInput}
+            onChange={(e) => { setScanInput(e.target.value); setScanMessage(null); }}
+            placeholder="Paste QR link or enter KA-14-A-1042"
+            className="min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm focus:border-navy-700 focus:outline-none focus:ring-2 focus:ring-navy-800/15"
+          />
+          <button type="submit" className="inline-flex items-center justify-center gap-2 rounded-lg bg-navy-800 px-4 py-2.5 text-sm font-bold text-white hover:bg-navy-900">
+            <ShieldCheck className="h-4 w-4" /> Check Registry
+          </button>
+        </div>
+        {scanMessage && (
+          <p role="status" className={`mt-2 text-xs font-semibold ${scanMessage.type === 'success' ? 'text-emerald-700' : 'text-rose-700'}`}>
+            {scanMessage.text}
+          </p>
+        )}
+        <p className="mt-1.5 text-[11px] text-slate-500">
+          Demo registry lookup only. This checks the records loaded in this app; it is not a live government verification service.
+        </p>
+      </form>
 
       {/* Prominent Passenger Safety Reminder Banner (Citizen Mode) */}
       {!isOfficer && (
