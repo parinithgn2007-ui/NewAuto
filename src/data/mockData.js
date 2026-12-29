@@ -1,5 +1,12 @@
 export const DEMO_ROLES = [
   {
+    id: 'driver',
+    label: 'Auto Driver',
+    shortLabel: 'Driver',
+    description: 'Driver portal, availability, ride requests & permits',
+    officerName: null,
+  },
+  {
     id: 'citizen',
     label: 'Citizen / Passenger',
     shortLabel: 'Citizen',
