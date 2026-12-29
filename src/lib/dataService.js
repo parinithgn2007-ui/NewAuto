@@ -1,9 +1,5 @@
 import { isSupabaseConfigured, supabase } from './supabaseClient';
-import {
-  SEED_DRIVERS,
-  SEED_GRIEVANCES,
-  SEED_INSPECTIONS,
-} from '../data/mockData';
+// Production-facing portal starts with real records only; demo seed data is not loaded automatically.
 
 const STORAGE_KEYS = {
   drivers: 'smg_ps05_drivers_v1',
@@ -33,14 +29,11 @@ function writeLocal(key, value) {
 }
 
 export function resetLocalDemoData() {
-  writeLocal(STORAGE_KEYS.drivers, SEED_DRIVERS);
-  writeLocal(STORAGE_KEYS.inspections, SEED_INSPECTIONS);
-  writeLocal(STORAGE_KEYS.grievances, SEED_GRIEVANCES);
-  return {
-    drivers: clone(SEED_DRIVERS),
-    inspections: clone(SEED_INSPECTIONS),
-    grievances: clone(SEED_GRIEVANCES),
-  };
+  // Clear browser records rather than restoring fabricated sample people, vehicles or cases.
+  writeLocal(STORAGE_KEYS.drivers, []);
+  writeLocal(STORAGE_KEYS.inspections, []);
+  writeLocal(STORAGE_KEYS.grievances, []);
+  return { drivers: [], inspections: [], grievances: [] };
 }
 
 /**
