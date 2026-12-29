@@ -10,11 +10,13 @@ import {
   User,
   Database,
   HardDrive,
+  CarFront,
 } from 'lucide-react';
 import { DEMO_ROLES } from '../data/mockData';
 
 export const NAV_TABS = [
   { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
+  { id: 'rides', label: 'Driver / Ride Portal', icon: CarFront },
   { id: 'fare', label: 'Prepaid Fare', icon: Calculator },
   { id: 'verify', label: 'QR Verification', icon: QrCode },
   { id: 'permits', label: 'Night-Duty Permits', icon: MoonStar },
@@ -98,7 +100,9 @@ export default function Navbar({
                         : 'text-navy-100 hover:text-white hover:bg-white/10'
                     }`}
                   >
-                    {r.id === 'citizen' ? (
+                    {r.id === 'driver' ? (
+                      <CarFront className="w-3.5 h-3.5 hidden sm:inline" />
+                    ) : r.id === 'citizen' ? (
                       <User className="w-3.5 h-3.5 hidden sm:inline" />
                     ) : (
                       <ShieldCheck className="w-3.5 h-3.5 hidden sm:inline" />
