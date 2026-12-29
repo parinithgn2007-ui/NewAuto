@@ -9,7 +9,7 @@ as $$
   select coalesce((auth.jwt()->'app_metadata'->>'role') in ('police','admin'), false);
 $$;
 
-alter table public.driver_profiles add column if not exists night_permit_status text not null default 'NOT_APPLIED';
+alter table public.driver_profiles alter column fitness_valid_until drop not null;\nalter table public.driver_profiles add column if not exists night_permit_status text not null default 'NOT_APPLIED';
 alter table public.driver_profiles add column if not exists night_permit_valid_until date;
 
 create or replace function public.ps05_register_driver(
@@ -27,7 +27,7 @@ begin
      length(trim(coalesce(p_vehicle_number,'')))<5 or length(trim(coalesce(p_rc_number,'')))<4 then
     raise exception 'Please provide all required driver, license and vehicle details.';
   end if;
-  if p_license_valid_until<current_date or p_insurance_valid_until<current_date or p_fitness_valid_until<current_date then
+  if p_license_valid_until<current_date or p_insurance_valid_until<current_date or (p_fitness_valid_until is not null and p_fitness_valid_until<current_date) then
     raise exception 'Required license, insurance and fitness documents must be currently valid.';
   end if;
   insert into public.driver_profiles(user_id,full_name,mobile,address,photo_path,license_number,license_valid_until,
@@ -53,7 +53,7 @@ begin
     if driver.verification_status <> 'VERIFIED' or driver.vehicle_status <> 'APPROVED' then
       raise exception 'Police verification and vehicle approval are required before going online.';
     end if;
-    if driver.license_valid_until < current_date or driver.insurance_valid_until < current_date or driver.fitness_valid_until < current_date then
+    if driver.license_valid_until < current_date or driver.insurance_valid_until < current_date  then
       raise exception 'One or more required documents have expired.';
     end if;
     if exists(select 1 from public.ride_requests where assigned_driver_id=driver.id and status in ('DRIVER_ACCEPTED','PASSENGER_CONFIRMATION_PENDING','CONFIRMED','DRIVER_ARRIVING','IN_PROGRESS')) then
@@ -117,7 +117,7 @@ begin
   for d in
     select id from public.driver_profiles
     where online and available and verification_status='VERIFIED' and vehicle_status='APPROVED'
-      and license_valid_until >= current_date and insurance_valid_until >= current_date and fitness_valid_until >= current_date
+      and license_valid_until >= current_date and insurance_valid_until >= current_date 
       and latitude is not null and longitude is not null
       and 6371 * 2 * asin(sqrt(
         power(sin(radians(latitude-p_pickup_lat)/2),2) +
