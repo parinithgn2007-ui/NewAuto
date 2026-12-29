@@ -16,7 +16,7 @@ import {
   submitGrievanceRecord,
   resolveGrievanceRecord,
 } from './lib/dataService';
-import { DEMO_ROLES, SEED_DRIVERS, SEED_GRIEVANCES, SEED_INSPECTIONS } from './data/mockData';
+import { DEMO_ROLES } from './data/mockData';
 import { formatDateTime } from './utils/formatters';
 import { Database, HardDrive, ShieldCheck } from 'lucide-react';
 
@@ -24,14 +24,14 @@ export default function App() {
   const [activeTab, setActiveTab] = useState('dashboard');
   const [role, setRole] = useState('citizen');
 
-  const [drivers, setDrivers] = useState(SEED_DRIVERS);
-  const [inspections, setInspections] = useState(SEED_INSPECTIONS);
-  const [grievances, setGrievances] = useState(SEED_GRIEVANCES);
+  const [drivers, setDrivers] = useState([]);
+  const [inspections, setInspections] = useState([]);
+  const [grievances, setGrievances] = useState([]);
   const [dataSource, setDataSource] = useState('local');
   const [sourceNote, setSourceNote] = useState('');
   const [loading, setLoading] = useState(true);
 
-  const [selectedVehicle, setSelectedVehicle] = useState(SEED_DRIVERS[0].vehicle_number);
+  const [selectedVehicle, setSelectedVehicle] = useState('');
   const [fareStandId, setFareStandId] = useState('ksrtc');
   const [permitStandFilter, setPermitStandFilter] = useState('All');
   const [grievancePrefill, setGrievancePrefill] = useState(null);
