@@ -11,7 +11,7 @@ The branch had two incompatible Stage 4 SQL variants. The adapter in `src/lib/se
 The plural Stage 4 file instead used hashed text tokens and a different inspection table/RPC name, while the singular Stage 4 file matched adapter names but stored raw UUID tokens. This Stage 11 migration establishes a single hashed-token schema with the adapter's expected names and return shapes.
 
 ## Migration behavior
-- Hashes existing UUID token values before dropping the raw token column.
+- Detects the two Stage 4 table shapes; hashes existing UUID token values only when the legacy raw-token column exists, and preserves an already-hashed schema.
 - Makes the token hash unique and versioned.
 - Recreates verification and issue/rotate RPCs using SHA-256 of the UUID token.
 - Establishes the adapter's inspection table and RPC contract.
@@ -19,6 +19,6 @@ The plural Stage 4 file instead used hashed text tokens and a different inspecti
 - Existing QR values must be reissued after applying; old QR codes will no longer verify.
 
 ## Apply order and caution
-Apply after Stage 1 identity, original ride portal migration, Stage 2 vehicle/document foundation, and Stage 3 review RPCs. Use Stage 11 as the canonical QR schema correction after whichever Stage 4 variant was already installed in the disposable test database. Do not apply both Stage 4 variants to one database.
+Apply after Stage 1 identity, original ride portal migration, Stage 2 vehicle/document foundation, and Stage 3 review RPCs. Use the corrected Stage 11 as the canonical QR schema correction after whichever Stage 4 variant was already installed in the disposable test database. It now conditionally handles the raw `token` column rather than assuming it exists. Do not apply both Stage 4 variants to one database.
 
 **Not run against PostgreSQL or hosted Supabase.** Check any existing inspection table/data before applying; this migration creates the adapter-compatible table if absent but does not automatically copy rows from `ps05_inspection_records`. Back up and manually migrate history if needed.
