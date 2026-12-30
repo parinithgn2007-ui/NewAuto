@@ -1,7 +1,7 @@
 # PS-05 SQL Compatibility Review — Findings
 
 **Branch:** `integration/ps5-feature-upgrade`  
-**Scope:** Static review of NewAuto's existing ride portal schema and Stage 1–10 SQL files.  
+**Scope:** Static review of NewAuto's existing ride portal schema and Stage 1–13 SQL files.  
 **Status:** Findings only; no database execution or hosted Supabase changes were performed.
 
 ## Confirmed schema alignment
@@ -20,7 +20,7 @@ This confirms the main column names used by Stage 8 and 9 against the checked-in
 Stage 8 determines day/night using `localtime`, while the original secure fare helper uses `Asia/Kolkata`. If Supabase's session timezone is not India time, the server-created ride fare may classify the ride period differently from the established fare helper/UI. Before live use, standardize on explicit `Asia/Kolkata` time and test boundary times at 22:00 and 06:00.
 
 ### 2. Stage 8 accepts unvalidated optional coordinates
-The ride request RPC permits null coordinates (for labels-only requests) and does not validate latitude/longitude ranges when supplied. If map/location features depend on them, add paired-null and geographic-range validation before live use. Labels-only flow may remain supported if intentionally designed.
+Stage 8 originally allowed partial/unvalidated coordinates. **Stage 13 replaces the ride-request RPC**: coordinate-less labels-only requests remain supported, but partial pairs or one-sided pickup/destination coordinate sets are rejected, and supplied coordinates must be within latitude/longitude ranges. Production map flows should require coordinates and a trusted route-distance service.
 
 ### 3. Stage 4 migration naming duplication
 The branch contains both `20261230_stage4_qr_inspection.sql` and `20261230_stage4_qr_inspections.sql`. They define different table/function contracts (`vehicle_qr_tokens.token` and `police_inspection_records.inspection_result` vs `token_hash` and `ps05_inspection_records.result`). Do not apply both. The plural filename is the documented Stage 4 implementation and the secure adapter's intended contract; the singular file should be treated as legacy/duplicate until explicitly reconciled.
