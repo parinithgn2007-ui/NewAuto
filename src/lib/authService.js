@@ -101,9 +101,13 @@ export function subscribeToAuthChanges(callback) {
 
 export async function getCurrentUserRoles() {
   const client = requireAuthBackend();
+  const { data: userData, error: userError } = await client.auth.getUser();
+  if (userError) throw userError;
+  if (!userData.user) return [];
   const { data, error } = await client
     .from('user_roles')
     .select('role')
+    .eq('user_id', userData.user.id)
     .order('created_at', { ascending: true });
   if (error) throw error;
   return (data || []).map((row) => row.role);
