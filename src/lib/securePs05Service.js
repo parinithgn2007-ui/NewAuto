@@ -1,6 +1,5 @@
 import { isSupabaseConfigured, supabase } from './supabaseClient';
 import { getCurrentUserRoles } from './authService';
-import { registerPortalDriverLive } from './ridePortalService';
 
 /**
  * Stage 5 adapter for the secure Stage 1–4 backend.
@@ -145,7 +144,33 @@ export async function registerSecureDriver(input) {
   if (!auth.user) throw new Error('Sign in with your driver account before registering.');
   const roles = await getCurrentUserRoles();
   if (!roles.includes('driver')) throw new Error('This account does not have the driver role.');
-  return registerPortalDriverLive(input);
+  const profile = await loadMySecureDriverProfile();
+  if (!profile) throw new Error('Save your driver profile before vehicle registration.');
+  const vehicleNumber = String(input.vehicle_number || '').trim().toUpperCase();
+  if (!vehicleNumber) throw new Error('Vehicle registration number is required.');
+  const { data: driver, error: driverError } = await client.from('driver_profiles').update({
+    address: String(input.address || '').trim(),
+    license_number: String(input.license_number || '').trim(),
+    license_valid_until: input.license_valid_until,
+    vehicle_number: vehicleNumber,
+    vehicle_type: input.vehicle_type || 'Auto Rickshaw',
+    rc_number: String(input.rc_number || '').trim(),
+    insurance_valid_until: input.insurance_valid_until,
+    verification_status: 'PENDING_VERIFICATION',
+    vehicle_status: 'PENDING',
+    online: false,
+    available: false,
+  }).eq('user_id', auth.user.id).select('id').single();
+  if (driverError) throw driverError;
+  const { error: vehicleError } = await client.from('vehicles').upsert({
+    driver_profile_id: driver.id,
+    vehicle_number: vehicleNumber,
+    vehicle_type: input.vehicle_type || 'Auto Rickshaw',
+    rc_number: String(input.rc_number || '').trim(),
+    status: 'PENDING',
+  }, { onConflict: 'driver_profile_id' });
+  if (vehicleError) throw vehicleError;
+  return driver;
 }
 
 /** Driver-only secure night permit application. */
@@ -156,8 +181,15 @@ export async function applySecureNightPermit(validUntil) {
   if (!auth.user) throw new Error('Sign in before applying for a night permit.');
   const roles = await getCurrentUserRoles();
   if (!roles.includes('driver')) throw new Error('Only driver accounts may apply for a night permit.');
-  if (!validUntil || !/^\\d{4}-\\d{2}-\\d{2}$/.test(validUntil)) throw new Error('Enter a valid permit expiry date.');
-  const { data, error } = await client.rpc('ps05_apply_night_permit', { p_valid_until: validUntil });
+  if (!validUntil || !/^\d{4}-\d{2}-\d{2}$/.test(validUntil)) throw new Error('Enter a valid permit expiry date.');
+  const profile = await loadMySecureDriverProfile();
+  if (!profile) throw new Error('Complete driver registration before applying for a night permit.');
+  const { data, error } = await client.from('night_permits').insert({
+    driver_id: profile.id,
+    vehicle_number: profile.vehicle_number,
+    requested_valid_until: validUntil,
+    status: 'PENDING',
+  }).select('id,status,requested_valid_until').single();
   if (error) throw error;
   return data;
 }
