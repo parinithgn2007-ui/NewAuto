@@ -13,9 +13,22 @@ alter table public.vehicle_qr_tokens
 
 -- Hash the existing UUID tokens before removing the old raw-token column. Old QR payloads
 -- become invalid after this upgrade; issue fresh QR codes after migration.
-update public.vehicle_qr_tokens
-set token_hash=encode(digest(token::text,'sha256'),'hex')
-where token_hash is null;
+-- Stage 4 existed in two incompatible forms: one stored UUID token, the other
+-- already stored token_hash. Only hash the legacy raw-token column when present.
+do $migration$
+begin
+  if exists (
+    select 1 from information_schema.columns
+    where table_schema='public' and table_name='vehicle_qr_tokens' and column_name='token'
+  ) then
+    execute $sql$
+      update public.vehicle_qr_tokens
+      set token_hash=encode(digest(token::text,'sha256'),'hex')
+      where token_hash is null
+    $sql$;
+  end if;
+end
+$migration$;
 
 alter table public.vehicle_qr_tokens alter column token_hash set not null;
 create unique index if not exists vehicle_qr_tokens_token_hash_unique
@@ -23,6 +36,7 @@ create unique index if not exists vehicle_qr_tokens_token_hash_unique
 create unique index if not exists vehicle_qr_tokens_vehicle_version_unique
   on public.vehicle_qr_tokens(vehicle_id,token_version);
 
+-- Dropping the raw token is safe only after its hash has been populated.
 alter table public.vehicle_qr_tokens drop column if exists token;
 
 -- Keep the adapter's inspection table name and normalize the older alternate table if it exists.
