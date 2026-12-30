@@ -1,5 +1,9 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import Navbar from './components/Navbar';
+import AuthPanel from './components/AuthPanel';
+import SecureEnforcementPanel from './components/SecureEnforcementPanel';
+import SecureLiveToolsPanel from './components/SecureLiveToolsPanel';
+import useAuthSession from './hooks/useAuthSession';
 import RoleDashboard from './components/RoleDashboard';
 import FareCalculatorTab from './components/FareCalculatorTab';
 import QrVerificationTab from './components/QrVerificationTab';
@@ -22,6 +26,7 @@ import { Database, HardDrive, ShieldCheck } from 'lucide-react';
 
 export default function App() {
   const [activeTab, setActiveTab] = useState('dashboard');
+  const authState = useAuthSession();
   const [role, setRole] = useState('citizen');
 
   const [drivers, setDrivers] = useState([]);
@@ -61,7 +66,7 @@ export default function App() {
       setActiveTab('verify');
     } else if (
       tabParam &&
-      ['dashboard', 'fare', 'verify', 'permits', 'grievances', 'rides'].includes(tabParam)
+      ['dashboard', 'fare', 'verify', 'permits', 'grievances', 'rides', 'secure-account', 'secure-enforcement', 'secure-live-tools'].includes(tabParam)
     ) {
       setActiveTab(tabParam);
     }
@@ -321,6 +326,18 @@ export default function App() {
           </div>
         ) : (
           <>
+            {activeTab === 'secure-enforcement' && <SecureEnforcementPanel session={authState.session} />}
+            {activeTab === 'secure-live-tools' && <SecureLiveToolsPanel session={authState.session} />}
+            {activeTab === 'secure-account' && (
+              <div className="space-y-4">
+                <div className="mx-auto max-w-xl rounded-xl border border-autoamber-200 bg-autoamber-50 p-4 text-sm text-autoamber-950">
+                  <strong>Secure account mode</strong> uses Supabase Auth and database-backed identity. Demo role switching below remains a local preview only and does not grant real police/admin access.
+                  {authState.error && <p className="mt-2 text-rose-700">Auth status: {authState.error}</p>}
+                  {authState.loading && <p className="mt-2">Restoring secure session…</p>}
+                </div>
+                <AuthPanel session={authState.session} onAuthenticated={() => {}} onSignedOut={() => {}} />
+              </div>
+            )}
             {activeTab === 'rides' && <RidePortalTab role={role} onToast={addToast} />}
             {activeTab === 'dashboard' && (
               <RoleDashboard

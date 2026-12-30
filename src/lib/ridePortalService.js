@@ -288,40 +288,39 @@ export const setDriverAvailabilityLive = (online) =>
   callSecureRideRpc('ps05_set_driver_availability', { p_online: Boolean(online) });
 
 export const createRideLive = (rideInput) =>
-  callSecureRideRpc('ps05_create_ride', {
+  callSecureRideRpc('ps05_create_ride_request', {
     p_passenger_name: rideInput.passengerName,
     p_passenger_phone: rideInput.passengerPhone || null,
     p_pickup_label: rideInput.pickup,
-    p_pickup_lat: Number(rideInput.pickupLat),
-    p_pickup_lng: Number(rideInput.pickupLng),
     p_destination_label: rideInput.destination,
-    p_destination_lat: Number(rideInput.destinationLat),
-    p_destination_lng: Number(rideInput.destinationLng),
     p_distance_km: Number(rideInput.distanceKm),
+    p_pickup_lat: rideInput.pickupLat == null ? null : Number(rideInput.pickupLat),
+    p_pickup_lng: rideInput.pickupLng == null ? null : Number(rideInput.pickupLng),
+    p_destination_lat: rideInput.destinationLat == null ? null : Number(rideInput.destinationLat),
+    p_destination_lng: rideInput.destinationLng == null ? null : Number(rideInput.destinationLng),
   });
 
 export const respondToRideLive = (rideId, accepted) =>
-  callSecureRideRpc('ps05_driver_respond', { p_ride_id: rideId, p_accept: Boolean(accepted) });
+  callSecureRideRpc('ps05_respond_ride_offer', { p_offer_id: rideId, p_decision: accepted ? 'ACCEPTED' : 'REJECTED' });
 
 export const passengerRespondToRideLive = (rideId, confirm) =>
-  callSecureRideRpc('ps05_passenger_respond', { p_ride_id: rideId, p_confirm: Boolean(confirm) });
+  callSecureRideRpc('ps05_confirm_ride', { p_ride_id: rideId, p_confirm: Boolean(confirm) });
 
 export const updateRideStatusLive = (rideId, nextStatus) =>
-  callSecureRideRpc('ps05_driver_ride_transition', { p_ride_id: rideId, p_next_status: nextStatus });
+  callSecureRideRpc('ps05_update_ride_progress', { p_ride_id: rideId, p_next_status: nextStatus });
 
 export const applyNightPermitLive = (validUntil) =>
-  callSecureRideRpc('ps05_apply_night_permit', { p_valid_until: validUntil });
+  callSecureRideRpc('ps05_create_night_permit_request', { p_requested_valid_until: validUntil });
 
 export const reviewNightPermitLive = (permitId, approved, validUntil, remarks) =>
   callSecureRideRpc('ps05_review_night_permit', {
     p_permit_id: permitId,
-    p_approve: Boolean(approved),
-    p_valid_until: validUntil || null,
+    p_decision: approved ? 'APPROVED' : 'REJECTED',
     p_remarks: remarks || null,
   });
 
 export const registerPortalDriverLive = (input) =>
-  callSecureRideRpc('ps05_register_driver', {
+  callSecureRideRpc('ps05_submit_driver_registration', {
     p_full_name: input.driver_name,
     p_mobile: input.phone,
     p_address: input.address,
