@@ -48,7 +48,9 @@ export async function verifySecureVehicleQr(qrContent) {
   const token = extractQrToken(qrContent);
   const { data, error } = await client.rpc('ps05_verify_vehicle_qr', { p_token: token });
   if (error) throw error;
-  return Array.isArray(data) ? (data[0] || null) : data || null;
+  const row = Array.isArray(data) ? (data[0] || null) : data || null;
+  if (!row) return null;
+  return { ...row, qr_valid: row.qr_status === 'VALID', driver_status: row.driver_verification_status, vehicle_status: row.vehicle_approval_status };
 }
 
 /** Police/admin only. The database RPC is the final authorization boundary. */
@@ -132,6 +134,15 @@ export async function uploadMyDriverDocument(file, documentType) {
   const path = auth.user.id + '/' + documentType + '/' + crypto.randomUUID() + '-' + safeName;
   const { data, error } = await client.storage.from('ps05-driver-documents').upload(path, file, { upsert: false, contentType: file.type });
   if (error) throw error;
+  const profile = await loadMySecureDriverProfile();
+  if (!profile) throw new Error('Complete your driver profile before uploading documents.');
+  const { data: vehicle } = await client.from('vehicles').select('id').eq('driver_profile_id', profile.id).maybeSingle();
+  const documentTypes = { license: 'DRIVING_LICENSE', registration: 'RC', insurance: 'INSURANCE', photo: 'DRIVER_PHOTO', other: 'FITNESS' };
+  const { error: metadataError } = await client.from('driver_documents').insert({
+    driver_profile_id: profile.id, vehicle_id: vehicle?.id || null,
+    document_type: documentTypes[documentType], storage_path: data.path, status: 'PENDING',
+  });
+  if (metadataError) throw metadataError;
   return data;
 }
 
