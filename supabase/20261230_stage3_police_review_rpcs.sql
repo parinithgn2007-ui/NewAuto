@@ -1,6 +1,12 @@
 -- NewAuto / PS-05 Stage 3: trusted driver, vehicle, document and night-permit review RPCs
 -- ADDITIVE ONLY. Requires Stage 1 identity_roles, ride_portal_migration, Stage 2 vehicle_documents.
 -- Review state changes are performed through these SECURITY DEFINER functions, not direct client writes.
+-- Add the permit summary fields referenced by the review RPC; the base ride portal schema omits them.
+
+alter table public.driver_profiles
+  add column if not exists night_permit_status text not null default 'NOT_APPLIED',
+  add column if not exists night_permit_valid_until date;
+
 
 begin;
 
@@ -165,6 +171,8 @@ grant execute on function public.ps05_review_night_permit(uuid,text,text) to aut
 revoke insert, update, delete on public.vehicles from anon, authenticated;
 revoke insert, update, delete on public.driver_documents from anon, authenticated;
 revoke insert, update, delete on public.night_permits from anon, authenticated;
-revoke insert, update, delete on public.driver_profiles from anon, authenticated;
+-- Preserve the existing RLS-protected pending registration INSERT policy for drivers.
+-- Only police-controlled UPDATE and DELETE are revoked from direct clients.
+revoke update, delete on public.driver_profiles from anon, authenticated;
 
 commit;
