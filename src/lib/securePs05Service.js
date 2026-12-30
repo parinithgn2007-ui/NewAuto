@@ -159,29 +159,17 @@ export async function registerSecureDriver(input) {
   if (!profile) throw new Error('Save your driver profile before vehicle registration.');
   const vehicleNumber = String(input.vehicle_number || '').trim().toUpperCase();
   if (!vehicleNumber) throw new Error('Vehicle registration number is required.');
-  const { data: driver, error: driverError } = await client.from('driver_profiles').update({
-    address: String(input.address || '').trim(),
-    license_number: String(input.license_number || '').trim(),
-    license_valid_until: input.license_valid_until,
-    vehicle_number: vehicleNumber,
-    vehicle_type: input.vehicle_type || 'Auto Rickshaw',
-    rc_number: String(input.rc_number || '').trim(),
-    insurance_valid_until: input.insurance_valid_until,
-    verification_status: 'PENDING_VERIFICATION',
-    vehicle_status: 'PENDING',
-    online: false,
-    available: false,
-  }).eq('user_id', auth.user.id).select('id').single();
-  if (driverError) throw driverError;
-  const { error: vehicleError } = await client.from('vehicles').upsert({
-    driver_profile_id: driver.id,
-    vehicle_number: vehicleNumber,
-    vehicle_type: input.vehicle_type || 'Auto Rickshaw',
-    rc_number: String(input.rc_number || '').trim(),
-    status: 'PENDING',
-  }, { onConflict: 'driver_profile_id' });
-  if (vehicleError) throw vehicleError;
-  return driver;
+  const { data, error } = await client.rpc('ps05_submit_driver_vehicle', {
+    p_address: String(input.address || '').trim(),
+    p_license_number: String(input.license_number || '').trim(),
+    p_license_valid_until: input.license_valid_until,
+    p_vehicle_number: vehicleNumber,
+    p_vehicle_type: input.vehicle_type || 'Auto Rickshaw',
+    p_rc_number: String(input.rc_number || '').trim(),
+    p_insurance_valid_until: input.insurance_valid_until,
+  });
+  if (error) throw error;
+  return data;
 }
 
 /** Driver-only secure night permit application. */
