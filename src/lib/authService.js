@@ -30,6 +30,9 @@ export async function signUpAccount({ email, password, fullName, phone, role }) 
       data: {
         full_name: String(fullName).trim(),
         phone: String(phone || '').trim(),
+        // Supabase user metadata is only a signup intent; the database RPC
+        // independently allow-lists driver/passenger and never grants police/admin.
+        requested_role: normalizedRole,
       },
     },
   });
@@ -54,6 +57,24 @@ export async function signInAccount({ email, password }) {
     password,
   });
   if (error) throw error;
+
+  // Email-confirmation projects return no session at signup. Complete the
+  // whitelisted public role assignment after the first confirmed sign-in.
+  // Existing privileged roles are never overwritten or inferred from metadata.
+  const requestedRole = String(data.user?.user_metadata?.requested_role || '').toLowerCase();
+  if (['driver', 'passenger'].includes(requestedRole)) {
+    const { data: roleRows, error: rolesError } = await client
+      .from('user_roles')
+      .select('role')
+      .eq('user_id', data.user.id);
+    if (rolesError) throw rolesError;
+    if (!(roleRows || []).some(row => ['driver', 'passenger', 'police', 'admin'].includes(row.role))) {
+      const { error: roleError } = await client.rpc('ps05_assign_public_role', {
+        p_role: requestedRole,
+      });
+      if (roleError) throw roleError;
+    }
+  }
   return data;
 }
 
