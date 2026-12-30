@@ -288,7 +288,7 @@ export const setDriverAvailabilityLive = (online) =>
   callSecureRideRpc('ps05_set_driver_availability', { p_online: Boolean(online) });
 
 export const createRideLive = (rideInput) =>
-  callSecureRideRpc('ps05_create_ride', {
+  callSecureRideRpc('ps05_create_ride_request', {
     p_passenger_name: rideInput.passengerName,
     p_passenger_phone: rideInput.passengerPhone || null,
     p_pickup_label: rideInput.pickup,
@@ -301,16 +301,16 @@ export const createRideLive = (rideInput) =>
   });
 
 export const respondToRideLive = (rideId, accepted) =>
-  callSecureRideRpc('ps05_driver_respond', { p_ride_id: rideId, p_accept: Boolean(accepted) });
+  callSecureRideRpc('ps05_respond_ride_offer', { p_offer_id: rideId, p_decision: accepted ? 'ACCEPTED' : 'REJECTED' });
 
 export const passengerRespondToRideLive = (rideId, confirm) =>
-  callSecureRideRpc('ps05_passenger_respond', { p_ride_id: rideId, p_confirm: Boolean(confirm) });
+  callSecureRideRpc('ps05_confirm_ride', { p_ride_id: rideId, p_confirm: Boolean(confirm) });
 
 export const updateRideStatusLive = (rideId, nextStatus) =>
-  callSecureRideRpc('ps05_driver_ride_transition', { p_ride_id: rideId, p_next_status: nextStatus });
+  callSecureRideRpc('ps05_update_ride_progress', { p_ride_id: rideId, p_next_status: nextStatus });
 
 export const applyNightPermitLive = (validUntil) =>
-  callSecureRideRpc('ps05_apply_night_permit', { p_valid_until: validUntil });
+  callSecureRideRpc('ps05_create_night_permit_request', { p_requested_valid_until: validUntil });
 
 export const reviewNightPermitLive = (permitId, approved, validUntil, remarks) =>
   callSecureRideRpc('ps05_review_night_permit', {
@@ -321,7 +321,7 @@ export const reviewNightPermitLive = (permitId, approved, validUntil, remarks) =
   });
 
 export const registerPortalDriverLive = (input) =>
-  callSecureRideRpc('ps05_register_driver', {
+  callSecureRideRpc('ps05_submit_driver_registration', {
     p_full_name: input.driver_name,
     p_mobile: input.phone,
     p_address: input.address,
