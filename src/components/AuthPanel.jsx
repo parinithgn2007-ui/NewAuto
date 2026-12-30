@@ -63,6 +63,7 @@ export default function AuthPanel({ session = null, onAuthenticated, onSignedOut
           ? 'Account created and role assigned. You are signed in.'
           : 'Account created. Check your email to confirm, then sign in to finish role assignment.');
         if (result.session) onAuthenticated?.(result.session, role);
+        if (result.user && !result.session) setMode('signin');
       } else {
         const result = await signInAccount({ email, password });
         onAuthenticated?.(result.session, null);
