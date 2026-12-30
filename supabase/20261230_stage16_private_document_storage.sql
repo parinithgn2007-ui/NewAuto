@@ -33,6 +33,16 @@ using (
   )
 );
 
+drop policy if exists "PS05 driver submit own document metadata" on public.driver_documents;
+create policy "PS05 driver submit own document metadata"
+on public.driver_documents for insert to authenticated
+with check (
+  public.ps05_has_role('driver')
+  and driver_profile_id in (select id from public.driver_profiles where user_id=auth.uid())
+  and (vehicle_id is null or vehicle_id in (select id from public.vehicles where driver_profile_id in (select id from public.driver_profiles where user_id=auth.uid())))
+  and status='PENDING'
+);
+
 drop policy if exists "PS05 driver delete own pending documents" on storage.objects;
 create policy "PS05 driver delete own private documents"
 on storage.objects for delete to authenticated
