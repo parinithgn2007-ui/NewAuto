@@ -130,19 +130,23 @@ export async function uploadMyDriverDocument(file, documentType) {
   if (!['license','registration','insurance','photo'].includes(documentType)) throw new Error('Unsupported document type.');
   if (file.size > 10 * 1024 * 1024) throw new Error('File exceeds the 10 MB upload limit.');
   if (!['image/jpeg','image/png','application/pdf'].includes(file.type)) throw new Error('Upload a JPEG, PNG, or PDF file.');
+  const profile = await loadMySecureDriverProfile();
+  if (!profile) throw new Error('Complete your driver profile before uploading documents.');
+  const { data: vehicle, error: vehicleError } = await client.from('vehicles').select('id').eq('driver_profile_id', profile.id).maybeSingle();
+  if (vehicleError) throw vehicleError;
   const safeName = String(file.name || 'upload').replace(/[^a-zA-Z0-9._-]/g, '_');
   const path = auth.user.id + '/' + documentType + '/' + crypto.randomUUID() + '-' + safeName;
   const { data, error } = await client.storage.from('ps05-driver-documents').upload(path, file, { upsert: false, contentType: file.type });
   if (error) throw error;
-  const profile = await loadMySecureDriverProfile();
-  if (!profile) throw new Error('Complete your driver profile before uploading documents.');
-  const { data: vehicle } = await client.from('vehicles').select('id').eq('driver_profile_id', profile.id).maybeSingle();
   const documentTypes = { license: 'DRIVING_LICENSE', registration: 'RC', insurance: 'INSURANCE', photo: 'DRIVER_PHOTO' };
   const { error: metadataError } = await client.from('driver_documents').insert({
     driver_profile_id: profile.id, vehicle_id: vehicle?.id || null,
     document_type: documentTypes[documentType], storage_path: data.path, status: 'PENDING',
   });
-  if (metadataError) throw metadataError;
+  if (metadataError) {
+    await client.storage.from('ps05-driver-documents').remove([data.path]);
+    throw metadataError;
+  }
   return data;
 }
 
