@@ -39,7 +39,7 @@ export default function SecureEnforcementPanel({ session }) {
     setBusy(true); setError(''); setNotice('');
     try {
       const { error: rpcError } = await supabase.rpc('ps05_review_driver', {
-        p_driver_profile_id: row.id, p_decision: approved ? 'APPROVED' : 'REJECTED',
+        p_driver_profile_id: row.id, p_decision: approved ? 'VERIFIED' : 'REJECTED',
         p_remarks: approved ? 'Reviewed in NewAuto secure enforcement panel' : 'Rejected in NewAuto secure enforcement panel',
       });
       if (rpcError) throw rpcError;
