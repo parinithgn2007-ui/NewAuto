@@ -26,17 +26,36 @@ const PORTALS = {
 
 export default function RoleDashboard({ role, drivers = [], inspections = [], grievances = [], onNavigate }) {
   const config = PORTALS[role] || PORTALS.citizen;
-  const pendingVerification = drivers.filter(d => ['Pending', 'Pending Verification', 'Submitted'].includes(d.verification_status)).length;
-  // Permit requests are stored as request records in the Ride Portal, not just on
-  // the driver summary. Count the actual pending queue so dashboard and review agree.
-  let pendingNightPermits = drivers.filter(d => ['Pending', 'Pending Review'].includes(d.night_permit_status)).length;
+  const normalizeStatus = value => String(value || '').trim().toLowerCase().replace(/[^a-z]/g, '');
+  const isPendingDriver = driver => !['verified','approved','rejected'].includes(normalizeStatus(driver.verification_status));
+  const isPendingPermit = permit => ['pending','pendingreview','submitted'].includes(normalizeStatus(permit.status));
+  // Build one de-duplicated driver view. The Ride Portal copy wins over the
+  // legacy registry copy so an old "Pending" value cannot resurrect a reviewed case.
+  let effectiveDrivers = [...drivers];
+  let portalPermits = [];
   try {
     const portal = JSON.parse(window.localStorage.getItem('smg_ps05_ride_portal_v1') || 'null');
-    if (Array.isArray(portal?.permits)) {
-      const pendingRequests = portal.permits.filter(p => ['Pending', 'Pending Review'].includes(p.status)).length;
-      pendingNightPermits = pendingRequests;
+    const portalDrivers = Array.isArray(portal?.drivers) ? portal.drivers : [];
+    portalPermits = Array.isArray(portal?.permits) ? portal.permits : [];
+    const byVehicle = new Map();
+    for (const driver of effectiveDrivers) {
+      const key = String(driver.vehicle_number || '').trim().toUpperCase();
+      byVehicle.set(key || String(driver.id), driver);
     }
-  } catch { /* Keep driver summary count if portal storage is unavailable. */ }
+    for (const driver of portalDrivers) {
+      const key = String(driver.vehicle_number || '').trim().toUpperCase();
+      byVehicle.set(key || String(driver.id), { ...(byVehicle.get(key || String(driver.id)) || {}), ...driver });
+    }
+    effectiveDrivers = [...byVehicle.values()];
+  } catch { /* Use the main registry when local portal storage is unavailable. */ }
+  const pendingVerification = effectiveDrivers.filter(isPendingDriver).length;
+  const pendingPermitRecords = portalPermits.filter(isPendingPermit);
+  const pendingPermitVehicles = new Set(pendingPermitRecords.map(p => String(p.vehicle_number || '').trim().toUpperCase()));
+  const legacyPendingPermitDrivers = effectiveDrivers.filter(d =>
+    ['pending','pendingreview','submitted'].includes(normalizeStatus(d.night_permit_status)) &&
+    !pendingPermitVehicles.has(String(d.vehicle_number || '').trim().toUpperCase())
+  );
+  const pendingNightPermits = pendingPermitRecords.length + legacyPendingPermitDrivers.length;
   const metrics = [{ label: 'Driver records', value: drivers.length }, { label: 'Inspection records', value: inspections.length }, { label: 'Open grievances', value: grievances.filter(item => item.status === 'Open').length }];
   return <div className="space-y-6">
     <section className="rounded-2xl bg-gradient-to-r from-navy-900 to-navy-700 p-6 sm:p-8 text-white shadow-card">
