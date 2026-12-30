@@ -21,10 +21,10 @@ Migration history observed before this pass already included the base ride porta
 - `ps05_stage16_private_document_storage_and_metadata`: private 10 MB JPEG/PNG/PDF bucket, owner upload/read/delete, police/admin read, and driver-owned pending document metadata insert.
 - `ps05_stage17_allow_secure_qr_rotation`: removes the inherited single-token-per-vehicle unique constraint and adds vehicle+version uniqueness so rotation can insert a replacement token after revoking the old one.
 
-Both migrations returned success. The old Supabase projects and NewAuto `main` were not modified.
+Both migrations returned success and are visible in project migration history. The project currently has the PS-05 base + stages 1–3, 7–15, plus two earlier corrective migrations and Stages 16–17. The old Supabase projects and NewAuto `main` were not modified.
 
 ## Validation and limitations
-- Frontend GitHub Actions build must be checked against the latest branch head before calling the UI build green.
+- GitHub Actions run #117 for the latest head `36d5cfdd71cdc4f870aac492bb818009cfb62faa` completed successfully: npm ci + production Vite build green.
 - Supabase table/migration inventory was read from the separate test project; no real driver or officer accounts were provisioned by this pass.
 - Authenticated browser E2E, Storage upload/signed URL workflow, QR issue-rotate-verify, review RPC permissions, and ride lifecycle across passenger+driver sessions remain to be exercised with synthetic test accounts.
 - No police/admin role was self-created; trusted provisioning is intentionally required.
