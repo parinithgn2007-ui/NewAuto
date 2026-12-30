@@ -50,7 +50,7 @@ export default function AuthPanel({ session = null, onAuthenticated, onSignedOut
         if (roles.includes('driver')) {
           try {
             const profile = await loadMySecureDriverProfile();
-            if (active) { setDriverProfile(profile); setProfileName(profile?.full_name || session.user.user_metadata?.full_name || ''); setProfilePhone(profile?.phone || session.user.user_metadata?.phone || ''); }
+            if (active) { setDriverProfile(profile); setProfileName(profile?.full_name || session.user.user_metadata?.full_name || ''); setProfilePhone(profile?.mobile || session.user.user_metadata?.phone || ''); }
           } catch (profileError) { if (active) setProfileError(profileError?.message || 'Unable to load driver profile.'); }
         }
       })
