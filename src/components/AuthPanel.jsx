@@ -35,8 +35,17 @@ export default function AuthPanel({ session = null, onAuthenticated, onSignedOut
       return () => { active = false; };
     }
     setRolesLoading(true);
-    Promise.all([getCurrentUserRoles(), loadMySecureDriverProfile()])
-      .then(([roles, profile]) => { if (active) { setCurrentRoles(roles); setDriverProfile(profile); setProfileName(profile?.full_name || session.user.user_metadata?.full_name || ''); setProfilePhone(profile?.phone || session.user.user_metadata?.phone || ''); } })
+    getCurrentUserRoles()
+      .then(async (roles) => {
+        if (!active) return;
+        setCurrentRoles(roles);
+        if (roles.includes('driver')) {
+          try {
+            const profile = await loadMySecureDriverProfile();
+            if (active) { setDriverProfile(profile); setProfileName(profile?.full_name || session.user.user_metadata?.full_name || ''); setProfilePhone(profile?.phone || session.user.user_metadata?.phone || ''); }
+          } catch (profileError) { if (active) setProfileError(profileError?.message || 'Unable to load driver profile.'); }
+        }
+      })
       .catch((e) => { if (active) setError(e?.message || 'Unable to load account roles.'); })
       .finally(() => { if (active) setRolesLoading(false); });
     return () => { active = false; };
