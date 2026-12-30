@@ -292,12 +292,12 @@ export const createRideLive = (rideInput) =>
     p_passenger_name: rideInput.passengerName,
     p_passenger_phone: rideInput.passengerPhone || null,
     p_pickup_label: rideInput.pickup,
-    p_pickup_lat: Number(rideInput.pickupLat),
-    p_pickup_lng: Number(rideInput.pickupLng),
     p_destination_label: rideInput.destination,
-    p_destination_lat: Number(rideInput.destinationLat),
-    p_destination_lng: Number(rideInput.destinationLng),
     p_distance_km: Number(rideInput.distanceKm),
+    p_pickup_lat: rideInput.pickupLat == null ? null : Number(rideInput.pickupLat),
+    p_pickup_lng: rideInput.pickupLng == null ? null : Number(rideInput.pickupLng),
+    p_destination_lat: rideInput.destinationLat == null ? null : Number(rideInput.destinationLat),
+    p_destination_lng: rideInput.destinationLng == null ? null : Number(rideInput.destinationLng),
   });
 
 export const respondToRideLive = (rideId, accepted) =>
@@ -315,8 +315,7 @@ export const applyNightPermitLive = (validUntil) =>
 export const reviewNightPermitLive = (permitId, approved, validUntil, remarks) =>
   callSecureRideRpc('ps05_review_night_permit', {
     p_permit_id: permitId,
-    p_approve: Boolean(approved),
-    p_valid_until: validUntil || null,
+    p_decision: approved ? 'APPROVED' : 'REJECTED',
     p_remarks: remarks || null,
   });
 
