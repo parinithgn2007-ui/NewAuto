@@ -199,7 +199,7 @@ export async function reviewSecureNightPermit({ permitId, approved, validUntil, 
   const client = await requireEnforcementRole();
   if (!permitId) throw new Error('Permit ID is required.');
   const { data, error } = await client.rpc('ps05_review_night_permit', {
-    p_permit_id: permitId, p_approve: Boolean(approved), p_valid_until: validUntil || null, p_remarks: remarks || null,
+    p_permit_id: permitId, p_decision: approved ? 'APPROVED' : 'REJECTED', p_remarks: remarks || null,
   });
   if (error) throw error;
   return data;
