@@ -188,7 +188,7 @@ export default function AuthPanel({ session = null, onAuthenticated, onSignedOut
           <button className="btn-secondary" type="submit" disabled={profileBusy}>{profileBusy?'Submitting…':'Apply for night permit'}</button>
         </form>
         <div className="mt-4 grid sm:grid-cols-2 gap-3">
-          <label className="block text-sm">Document type<select className="field mt-1" value={documentType} onChange={e=>setDocumentType(e.target.value)}><option value="license">Driving licence</option><option value="registration">Vehicle RC</option><option value="insurance">Insurance</option><option value="photo">Driver photograph</option><option value="other">Other</option></select></label>
+          <label className="block text-sm">Document type<select className="field mt-1" value={documentType} onChange={e=>setDocumentType(e.target.value)}><option value="license">Driving licence</option><option value="registration">Vehicle RC</option><option value="insurance">Insurance</option><option value="photo">Driver photograph</option></select></label>
           <label className="block text-sm">Private file<input className="field mt-1" type="file" accept="image/jpeg,image/png,application/pdf" onChange={e=>setDocumentFile(e.target.files?.[0] || null)} /></label>
         </div>
         <button className="btn-secondary mt-3" type="button" disabled={!documentFile || profileBusy} onClick={async()=>{setProfileBusy(true);setProfileError('');setProfileMessage('');try{await uploadMyDriverDocument(documentFile,documentType);setProfileMessage('Document uploaded to private storage.');setDocumentFile(null);}catch(err){setProfileError(err.message||'Upload failed.');}finally{setProfileBusy(false);}}}>Upload private document</button>
