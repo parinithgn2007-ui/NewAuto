@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { LogIn, UserPlus, ShieldCheck, LoaderCircle } from 'lucide-react';
-import { signInAccount, signUpAccount, signOutAccount } from '../lib/authService';
+import { signInAccount, signUpAccount, signOutAccount, getCurrentUserRoles } from '../lib/authService';
 
 /**
  * Standalone auth panel. Integrate into App shell only after the Stage 1 SQL
@@ -16,6 +16,22 @@ export default function AuthPanel({ session = null, onAuthenticated, onSignedOut
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
+  const [currentRoles, setCurrentRoles] = useState([]);
+  const [rolesLoading, setRolesLoading] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    if (!session?.user) {
+      setCurrentRoles([]);
+      return () => { active = false; };
+    }
+    setRolesLoading(true);
+    getCurrentUserRoles()
+      .then((roles) => { if (active) setCurrentRoles(roles); })
+      .catch((e) => { if (active) setError(e?.message || 'Unable to load account roles.'); })
+      .finally(() => { if (active) setRolesLoading(false); });
+    return () => { active = false; };
+  }, [session?.user?.id]);
 
   const submit = async (event) => {
     event.preventDefault();
@@ -71,6 +87,7 @@ export default function AuthPanel({ session = null, onAuthenticated, onSignedOut
         <div className="rounded-xl bg-emerald-50 p-4">
           <p className="font-semibold text-emerald-900">You are signed in</p>
           <p className="mt-1 break-all text-sm text-emerald-800">{session.user?.email}</p>
+          <p className="mt-2 text-xs text-emerald-900">Verified database roles: {rolesLoading ? 'Loading…' : currentRoles.length ? currentRoles.join(', ') : 'No role assigned yet'}</p>
           <button type="button" className="btn-secondary mt-4" onClick={logout} disabled={busy}>
             {busy ? <LoaderCircle className="mr-2 h-4 w-4 animate-spin" /> : <LogIn className="mr-2 h-4 w-4" />}
             Sign out
