@@ -1,5 +1,6 @@
 import { isSupabaseConfigured, supabase } from './supabaseClient';
 import { getCurrentUserRoles } from './authService';
+import { registerPortalDriverLive } from './ridePortalService';
 
 /**
  * Stage 5 adapter for the secure Stage 1–4 backend.
@@ -131,6 +132,43 @@ export async function uploadMyDriverDocument(file, documentType) {
   const safeName = String(file.name || 'upload').replace(/[^a-zA-Z0-9._-]/g, '_');
   const path = auth.user.id + '/' + documentType + '/' + crypto.randomUUID() + '-' + safeName;
   const { data, error } = await client.storage.from('ps05-driver-documents').upload(path, file, { upsert: false, contentType: file.type });
+  if (error) throw error;
+  return data;
+}
+
+
+/** Secure driver registration using the validated PS-05 server RPC adapter. */
+export async function registerSecureDriver(input) {
+  const client = requireBackend();
+  const { data: auth, error: authError } = await client.auth.getUser();
+  if (authError) throw authError;
+  if (!auth.user) throw new Error('Sign in with your driver account before registering.');
+  const roles = await getCurrentUserRoles();
+  if (!roles.includes('driver')) throw new Error('This account does not have the driver role.');
+  return registerPortalDriverLive(input);
+}
+
+/** Driver-only secure night permit application. */
+export async function applySecureNightPermit(validUntil) {
+  const client = requireBackend();
+  const { data: auth, error: authError } = await client.auth.getUser();
+  if (authError) throw authError;
+  if (!auth.user) throw new Error('Sign in before applying for a night permit.');
+  const roles = await getCurrentUserRoles();
+  if (!roles.includes('driver')) throw new Error('Only driver accounts may apply for a night permit.');
+  if (!validUntil || !/^\\d{4}-\\d{2}-\\d{2}$/.test(validUntil)) throw new Error('Enter a valid permit expiry date.');
+  const { data, error } = await client.rpc('ps05_apply_night_permit', { p_valid_until: validUntil });
+  if (error) throw error;
+  return data;
+}
+
+/** Police/admin-only secure night permit review. */
+export async function reviewSecureNightPermit({ permitId, approved, validUntil, remarks }) {
+  const client = await requireEnforcementRole();
+  if (!permitId) throw new Error('Permit ID is required.');
+  const { data, error } = await client.rpc('ps05_review_night_permit', {
+    p_permit_id: permitId, p_approve: Boolean(approved), p_valid_until: validUntil || null, p_remarks: remarks || null,
+  });
   if (error) throw error;
   return data;
 }
