@@ -27,7 +27,7 @@ Stages 16–18 returned success and are visible in project migration history. Th
 ## Validation and limitations
 - GitHub Actions run #117 for the latest head `36d5cfdd71cdc4f870aac492bb818009cfb62faa` completed successfully: npm ci + production Vite build green.
 - Supabase table/migration inventory was read from the separate test project; no real driver or officer accounts were provisioned by this pass.
-- CI now runs lightweight Node tests for secure QR token parsing before the production build. A first test run exposed Node's ESM extension resolution issue; the parser was split into a pure module and the workflow upgraded to Node 22 to match Supabase client engine requirements. Re-run is in progress.
+- CI now runs lightweight Node tests for secure QR token parsing before the production build. A first test run exposed Node's ESM extension resolution issue; the parser was split into a pure module and the workflow upgraded to Node 22 to match Supabase client engine requirements. CI run #139 passed both parser tests and production Vite build.
 - Authenticated browser E2E, Storage upload/signed URL workflow, QR issue-rotate-verify, review RPC permissions, and ride lifecycle across passenger+driver sessions remain to be exercised with synthetic test accounts.
 - No police/admin role was self-created; trusted provisioning is intentionally required.
 - This is an integration/test branch, not production-ready security certification. Do not merge or claim fully audited until the role-negative and browser workflows are verified.
