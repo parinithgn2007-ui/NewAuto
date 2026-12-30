@@ -39,14 +39,92 @@ function seededState() {
   return { drivers: [], rides: [], permits: [] };
 }
 
+function normalizeStatus(value) {
+  return String(value || '').trim().toLowerCase().replace(/[^a-z]/g, '');
+}
+
+// The legacy permits registry and Ride Portal originally kept separate driver arrays.
+// Hydrate missing registry drivers into the Ride Portal queue so police sees every
+// application regardless of which registration entry point created it.
+function mergeLegacyRegistry(state) {
+  let changed = false;
+  try {
+    const legacy = JSON.parse(localStorage.getItem('smg_ps05_drivers_v1') || '[]');
+    if (!Array.isArray(legacy)) return changed;
+
+    for (const row of legacy) {
+      const vehicle = String(row.vehicle_number || '').trim().toUpperCase();
+      if (!vehicle) continue;
+      let driver = state.drivers.find(d =>
+        String(d.id) === String(row.id) ||
+        String(d.vehicle_number || '').trim().toUpperCase() === vehicle
+      );
+
+      if (!driver) {
+        driver = {
+          ...row,
+          id: row.id || makeId('drv'),
+          vehicle_number: vehicle,
+          verification_status: row.verification_status ||
+            (normalizeStatus(row.driver_verification_status) === 'verified' ? 'Verified' : 'Pending Verification'),
+          vehicle_status: row.vehicle_status ||
+            (normalizeStatus(row.permit_status) === 'active' ? 'Approved' : 'Pending'),
+          license_valid_until: row.license_valid_until || row.dl_expiry || null,
+          insurance_valid_until: row.insurance_valid_until || null,
+          night_permit_status: row.night_permit_status ||
+            (row.night_permit ? (normalizeStatus(row.permit_status) === 'active' ? 'Approved' : 'Pending') : 'Not Applied'),
+          night_permit_valid_until: row.night_permit_valid_until || row.permit_valid_until || null,
+          created_at: row.created_at || NOW(),
+        };
+        state.drivers.push(driver);
+        changed = true;
+      } else {
+        // Fill in profile fields from the registry without overwriting newer police decisions.
+        for (const key of ['driver_name','phone','address','vehicle_type','license_number','license_valid_until','rc_number','insurance_valid_until','photo_name','photo_data','document_names']) {
+          if ((driver[key] === undefined || driver[key] === null || driver[key] === '') && row[key] !== undefined) {
+            driver[key] = row[key];
+            changed = true;
+          }
+        }
+      }
+
+      const hasPermit = state.permits.some(p =>
+        String(p.driver_id) === String(driver.id) ||
+        String(p.vehicle_number || '').trim().toUpperCase() === vehicle
+      );
+      const hasPendingPermit = ['pending','pendingreview','submitted'].includes(normalizeStatus(driver.night_permit_status)) ||
+        (row.night_permit === true && normalizeStatus(row.permit_status) === 'pending');
+      if (!hasPermit && hasPendingPermit) {
+        state.permits.unshift({
+          id: makeId('permit'),
+          driver_id: driver.id,
+          vehicle_number: vehicle,
+          requested_until: driver.night_permit_valid_until || row.permit_valid_until || null,
+          status: 'Pending',
+          remarks: '',
+          created_at: row.created_at || NOW(),
+          source: 'legacy-registry',
+        });
+        driver.night_permit_status = 'Pending';
+        changed = true;
+      }
+    }
+  } catch { /* Keep the Ride Portal usable if legacy local storage is invalid. */ }
+  return changed;
+}
+
 function readState() {
+  let state;
   try {
     const saved = JSON.parse(localStorage.getItem(KEY) || 'null');
-    if (saved && Array.isArray(saved.drivers) && Array.isArray(saved.rides)) return saved;
+    if (saved && Array.isArray(saved.drivers) && Array.isArray(saved.rides)) {
+      state = { ...saved, permits: Array.isArray(saved.permits) ? saved.permits : [] };
+    }
   } catch { /* seed demo below */ }
-  const seed = seededState();
-  writeState(seed);
-  return seed;
+  if (!state) state = seededState();
+  if (mergeLegacyRegistry(state)) writeState(state);
+  else if (!localStorage.getItem(KEY)) writeState(state);
+  return state;
 }
 function writeState(state) {
   try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { /* storage may be unavailable */ }
