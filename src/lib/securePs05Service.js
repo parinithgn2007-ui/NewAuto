@@ -89,3 +89,48 @@ export async function loadSecureInspectionHistory(vehicleId = null) {
   if (error) throw error;
   return data || [];
 }
+
+
+/** Authenticated driver reads their own profile (RLS remains authoritative). */
+export async function loadMySecureDriverProfile() {
+  const client = requireBackend();
+  const { data: auth, error: authError } = await client.auth.getUser();
+  if (authError) throw authError;
+  if (!auth.user) throw new Error('Sign in to view your driver profile.');
+  const { data, error } = await client.from('driver_profiles')
+    .select('id,user_id,full_name,phone,verification_status,created_at')
+    .eq('user_id', auth.user.id).maybeSingle();
+  if (error) throw error;
+  return data;
+}
+
+/** Driver-owned profile upsert; server RLS and unique auth user link enforce ownership. */
+export async function saveMySecureDriverProfile({ fullName, phone }) {
+  const client = requireBackend();
+  const { data: auth, error: authError } = await client.auth.getUser();
+  if (authError) throw authError;
+  if (!auth.user) throw new Error('Sign in before submitting a driver profile.');
+  if (!String(fullName || '').trim()) throw new Error('Full name is required.');
+  const { data, error } = await client.from('driver_profiles')
+    .upsert({ user_id: auth.user.id, full_name: String(fullName).trim(), phone: String(phone || '').trim() }, { onConflict: 'user_id' })
+    .select('id,user_id,full_name,phone,verification_status,created_at').single();
+  if (error) throw error;
+  return data;
+}
+
+/** Driver-owned private document upload, path starts with authenticated user UUID. */
+export async function uploadMyDriverDocument(file, documentType) {
+  const client = requireBackend();
+  const { data: auth, error: authError } = await client.auth.getUser();
+  if (authError) throw authError;
+  if (!auth.user) throw new Error('Sign in before uploading documents.');
+  if (!file) throw new Error('Choose a document file first.');
+  if (!['license','registration','insurance','photo','other'].includes(documentType)) throw new Error('Unsupported document type.');
+  if (file.size > 10 * 1024 * 1024) throw new Error('File exceeds the 10 MB upload limit.');
+  if (!['image/jpeg','image/png','application/pdf'].includes(file.type)) throw new Error('Upload a JPEG, PNG, or PDF file.');
+  const safeName = String(file.name || 'upload').replace(/[^a-zA-Z0-9._-]/g, '_');
+  const path = auth.user.id + '/' + documentType + '/' + crypto.randomUUID() + '-' + safeName;
+  const { data, error } = await client.storage.from('ps05-driver-documents').upload(path, file, { upsert: false, contentType: file.type });
+  if (error) throw error;
+  return data;
+}
