@@ -30,3 +30,22 @@ To connect a live Supabase project:
    VITE_SUPABASE_PUBLISHABLE_KEY=your-publishable-key
    ```
 3. Run `supabase/schema.sql` in the Supabase SQL Editor to create the `drivers`, `inspections`, and `grievances` tables.
+
+
+## Secure account mode (PS-05 backend)
+
+The **Secure Account** navigation tab uses Supabase Auth for real passenger/driver account registration and sign-in. It is separate from the legacy demo role selector and browser-local mock workflows.
+
+- Demo role switching is for presentation/testing only; it does not grant database privileges or police/admin authority.
+- Public signup supports passenger/citizen or driver only. Police/admin accounts must be provisioned by authorized staff.
+- Secure account mode requires the PS-05 migration chain to be applied to your own test Supabase project and the public frontend environment values below.
+- Never place a Supabase service-role secret in frontend environment variables or commit secrets to GitHub.
+
+Create a local `.env.local` (ignored by Git) containing only the public project URL and publishable key:
+
+```env
+VITE_SUPABASE_URL=https://your-project-ref.supabase.co
+VITE_SUPABASE_PUBLISHABLE_KEY=your-publishable-key
+```
+
+Then restart Vite after changing environment variables. If the backend is not configured, the original demo portal remains available; secure sign-in displays the configuration error instead of silently treating demo users as real accounts.
