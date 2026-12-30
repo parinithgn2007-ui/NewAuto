@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import Navbar from './components/Navbar';
 import AuthPanel from './components/AuthPanel';
+import SecureEnforcementPanel from './components/SecureEnforcementPanel';
 import useAuthSession from './hooks/useAuthSession';
 import RoleDashboard from './components/RoleDashboard';
 import FareCalculatorTab from './components/FareCalculatorTab';
@@ -64,7 +65,7 @@ export default function App() {
       setActiveTab('verify');
     } else if (
       tabParam &&
-      ['dashboard', 'fare', 'verify', 'permits', 'grievances', 'rides', 'secure-account'].includes(tabParam)
+      ['dashboard', 'fare', 'verify', 'permits', 'grievances', 'rides', 'secure-account', 'secure-enforcement'].includes(tabParam)
     ) {
       setActiveTab(tabParam);
     }
@@ -324,6 +325,7 @@ export default function App() {
           </div>
         ) : (
           <>
+            {activeTab === 'secure-enforcement' && <SecureEnforcementPanel session={authState.session} />}
             {activeTab === 'secure-account' && (
               <div className="space-y-4">
                 <div className="mx-auto max-w-xl rounded-xl border border-autoamber-200 bg-autoamber-50 p-4 text-sm text-autoamber-950">
