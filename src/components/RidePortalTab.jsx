@@ -12,6 +12,10 @@ import {
 import { supabase, isSupabaseConfigured } from '../lib/supabaseClient';
 import { formatCurrency, formatDate } from '../utils/formatters';
 
+const statusKey = (value) => String(value || '').trim().toLowerCase().replace(/[^a-z]/g, '');
+const isDriverReviewPending = (driver) => !['verified','approved','rejected'].includes(statusKey(driver.verification_status));
+const isPermitReviewPending = (permit) => ['pending','pendingreview','submitted'].includes(statusKey(permit.status));
+
 const pill = (value) => {
   const good = ['Verified','Approved','CONFIRMED','COMPLETED','Approved Permit'].includes(value);
   const bad = ['Rejected','Suspended','EXPIRED','CANCELLED_BY_DRIVER','CANCELLED_BY_PASSENGER'].includes(value);
@@ -32,8 +36,8 @@ export default function RidePortalTab({ role, onToast }) {
   const [permitReviewId, setPermitReviewId] = useState('');
   const refresh = () => setState(getRidePortalState());
   const currentDriver = state.drivers.find(d => d.id === driverId) || state.drivers[0];
-  const pendingDriverCount = state.drivers.filter(d => !['Verified','Rejected'].includes(d.verification_status)).length;
-  const pendingPermitCount = state.permits.filter(p => p.status === 'Pending').length;
+  const pendingDriverCount = state.drivers.filter(isDriverReviewPending).length;
+  const pendingPermitCount = state.permits.filter(isPermitReviewPending).length;
   const incoming = state.rides.filter(r => r.status === 'OFFERED_TO_DRIVER' && (!r.driver_id || r.driver_id === driverId));
   const offeredToPassenger = state.rides.filter(r => r.status === 'DRIVER_ACCEPTED');
   const myRides = state.rides.filter(r => r.driver_id === driverId);
@@ -111,6 +115,22 @@ export default function RidePortalTab({ role, onToast }) {
     target.police_reviewed_at = new Date().toISOString();
     target.police_reviewed_by = 'Demo Traffic Police';
     localStorage.setItem('smg_ps05_ride_portal_v1', JSON.stringify(next));
+    // Keep the older driver registry in sync so dashboard counters and permit
+    // registry views read the same police decision.
+    try {
+      const registry = JSON.parse(localStorage.getItem('smg_ps05_drivers_v1') || '[]');
+      if (Array.isArray(registry)) {
+        const updatedRegistry = registry.map(row =>
+          String(row.id) === String(target.id) ||
+          String(row.vehicle_number || '').trim().toUpperCase() === String(target.vehicle_number || '').trim().toUpperCase()
+            ? { ...row, verification_status: target.verification_status, vehicle_status: target.vehicle_status,
+                police_review_status: target.police_review_status, police_remarks: target.police_remarks,
+                police_reviewed_at: target.police_reviewed_at, police_reviewed_by: target.police_reviewed_by }
+            : row
+        );
+        localStorage.setItem('smg_ps05_drivers_v1', JSON.stringify(updatedRegistry));
+      }
+    } catch { /* Ride Portal remains the source of truth in demo mode. */ }
     setDriverReviewId(''); setDriverReviewRemark(''); refresh();
     onToast?.({ type:approved?'success':'warning', title:approved?'Driver verification approved':'Driver verification rejected', message:`${driver.vehicle_number} • ${target.police_remarks}` });
   };
@@ -131,7 +151,25 @@ export default function RidePortalTab({ role, onToast }) {
     p.status = approved ? 'Approved' : 'Rejected'; p.remarks = permitRemark.trim() || 'Driver and permit details inspected; approved.'; p.approved_by = 'Demo Traffic Police'; p.reviewed_at = new Date().toISOString();
     const d = next.drivers.find(x => x.id === permit.driver_id);
     if (d) { d.night_permit_status = p.status; d.night_permit_valid_until = approved ? p.requested_until : null; }
-    localStorage.setItem('smg_ps05_ride_portal_v1', JSON.stringify(next)); refresh();
+    localStorage.setItem('smg_ps05_ride_portal_v1', JSON.stringify(next));
+    try {
+      const registry = JSON.parse(localStorage.getItem('smg_ps05_drivers_v1') || '[]');
+      if (Array.isArray(registry)) {
+        const updatedRegistry = registry.map(row =>
+          String(row.id) === String(d?.id) ||
+          String(row.vehicle_number || '').trim().toUpperCase() === String(permit.vehicle_number || '').trim().toUpperCase()
+            ? { ...row,
+                night_permit_status: p.status,
+                night_permit_valid_until: approved ? p.requested_until : null,
+                permit_status: approved ? 'Active' : 'Revoked',
+                night_permit: Boolean(approved),
+                permit_valid_until: approved ? p.requested_until : row.permit_valid_until }
+            : row
+        );
+        localStorage.setItem('smg_ps05_drivers_v1', JSON.stringify(updatedRegistry));
+      }
+    } catch { /* Ride Portal remains the source of truth in demo mode. */ }
+    setPermitReviewId(''); setPermitRemark(''); refresh();
   };
 
   return (
@@ -184,7 +222,7 @@ export default function RidePortalTab({ role, onToast }) {
         <div className="bg-white border rounded-2xl p-6 shadow-card"><h3 className="font-bold flex items-center gap-2"><MoonStar className="w-5 h-5 text-autoamber-600"/> Night-duty authorization</h3><p className="text-sm mt-2">Night rides after 10 PM require a valid police-approved permit.</p><div className="flex flex-wrap items-end gap-3 mt-4"><label className="text-sm font-semibold">Requested validity until<input type="date" className="field mt-1" value={permitDate} onChange={e=>setPermitDate(e.target.value)}/></label><button className="btn-primary" onClick={applyPermit}>Apply for night permit</button></div><p className="text-sm mt-3">Current permit status: {currentDriver?.night_permit_status} • Valid until {formatDate(currentDriver?.night_permit_valid_until)}</p>{state.permits.filter(p=>p.driver_id===driverId).map(p=><div key={p.id} className="border-t mt-3 pt-3 text-sm">{p.vehicle_number} requested until {formatDate(p.requested_until)} — {pill(p.status)}</div>)}</div>
       </div>}
 
-      {view==='police' && <div className="space-y-4"><div className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-amber-900 font-semibold">🔔 Police alerts: {pendingDriverCount} new driver verification request(s) and {pendingPermitCount} night permit request(s) awaiting review.</div><div className="grid grid-cols-1 gap-6"><div className="bg-white border-2 border-blue-200 rounded-2xl p-6 shadow-card"><div className="flex items-center justify-between gap-3"><h3 className="font-bold flex items-center gap-2 text-blue-900"><ShieldCheck className="w-5 h-5"/> NEW DRIVER VERIFICATION</h3><span className="rounded-full bg-blue-100 text-blue-800 px-3 py-1 text-xs font-bold">{pendingDriverCount} awaiting review</span></div><p className="text-sm text-slate-500 mt-1">Separate queue: inspect submitted profile and documents, then approve or reject driver registration.</p>{state.drivers.filter(d=>d.verification_status!=='Verified'&&d.verification_status!=='Rejected').map(d=><div key={d.id} className="border rounded-xl p-4 mt-3"><div className="flex justify-between"><b>{d.driver_name}</b>{pill(d.verification_status)}</div><p className="text-sm mt-1">{d.phone} • {d.vehicle_number} • {d.vehicle_type}</p><p className="text-sm mt-1">Address: {d.address||'Not provided'} • DL: {d.license_number||'—'} (valid until {formatDate(d.license_valid_until)})</p><p className="text-sm mt-1">RC: {d.rc_number||'—'} • Insurance valid until {formatDate(d.insurance_valid_until)}</p><p className="text-xs text-slate-500 mt-2">Photo: {d.photo_name||'Not uploaded'} • Documents: {(d.document_names||[]).join(', ')||'No document filenames saved'}</p>{d.photo_data&&<img src={d.photo_data} alt={`${d.driver_name} profile`} className="mt-3 h-24 w-24 rounded-full object-cover border-2 border-slate-200"/>}<button className="btn-primary mt-3" onClick={()=>{setDriverReviewId(d.id);setDriverReviewRemark(d.police_remarks||'');}}>Inspect application</button>{driverReviewId===d.id&&<div className="mt-4 rounded-xl bg-slate-50 border p-4"><h4 className="font-bold">Police inspection remarks</h4><p className="text-xs text-slate-500 mt-1">Review the submitted details and document filenames before deciding. Demo mode does not store actual uploaded file bytes.</p><textarea required className="field mt-3" placeholder="Record inspection findings / reason" value={driverReviewRemark} onChange={e=>setDriverReviewRemark(e.target.value)}/><div className="flex flex-wrap gap-2 mt-3"><button className="btn-primary" onClick={()=>decideDriverVerification(d,true)}>Approve verification</button><button className="btn-secondary" onClick={()=>decideDriverVerification(d,false)}>Reject application</button><button className="btn-secondary" onClick={()=>setDriverReviewId('')}>Cancel</button></div></div>}</div>)}</div><div className="bg-white border-2 border-amber-200 rounded-2xl p-6 shadow-card"><div className="flex items-center justify-between gap-3"><h3 className="font-bold flex items-center gap-2 text-amber-900"><FileText className="w-5 h-5"/> NIGHT-DUTY PERMIT APPROVAL</h3><span className="rounded-full bg-amber-100 text-amber-800 px-3 py-1 text-xs font-bold">{pendingPermitCount} awaiting review</span></div><p className="text-sm text-slate-500 mt-1">Independent permit queue. Review driver verification status and requested validity before approving or rejecting night duty.</p><textarea className="field mt-3" placeholder="Officer remarks (optional)" value={permitRemark} onChange={e=>setPermitRemark(e.target.value)}/>{state.permits.filter(p=>p.status==='Pending').map(p=><div key={p.id} className="border rounded-xl p-4 mt-3"><b>{p.vehicle_number}</b><p className="text-sm mt-1">Requested until {formatDate(p.requested_until)}</p><p className="text-sm mt-1">Applicant: {state.drivers.find(d=>d.id===p.driver_id)?.driver_name||'Driver record unavailable'} • Verification: {state.drivers.find(d=>d.id===p.driver_id)?.verification_status||'Unknown'}</p><button className="btn-primary mt-3" onClick={()=>setPermitReviewId(permitReviewId===p.id?'':p.id)}>{permitReviewId===p.id?'Hide inspection':'Inspect permit application'}</button>{permitReviewId===p.id&&<div className="mt-3 bg-slate-50 border rounded-xl p-4"><p className="text-sm">Inspect driver verification status and requested permit dates before decision.</p><textarea className="field mt-3" placeholder="Police inspection remarks (required for rejection)" value={permitRemark} onChange={e=>setPermitRemark(e.target.value)}/><div className="flex gap-2 mt-3"><button className="btn-primary" onClick={()=>policePermit(p,true)}>Approve night permit</button><button className="btn-secondary" onClick={()=>policePermit(p,false)}>Reject permit</button></div></div>}</div>)}</div></div></div>}
+      {view==='police' && <div className="space-y-4"><div className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-amber-900 font-semibold">🔔 Police alerts: {pendingDriverCount} new driver verification request(s) and {pendingPermitCount} night permit request(s) awaiting review.</div><div className="grid grid-cols-1 gap-6"><div className="bg-white border-2 border-blue-200 rounded-2xl p-6 shadow-card"><div className="flex items-center justify-between gap-3"><h3 className="font-bold flex items-center gap-2 text-blue-900"><ShieldCheck className="w-5 h-5"/> NEW DRIVER VERIFICATION</h3><span className="rounded-full bg-blue-100 text-blue-800 px-3 py-1 text-xs font-bold">{pendingDriverCount} awaiting review</span></div><p className="text-sm text-slate-500 mt-1">Separate queue: inspect submitted profile and documents, then approve or reject driver registration.</p>{state.drivers.filter(isDriverReviewPending).map(d=><div key={d.id} className="border rounded-xl p-4 mt-3"><div className="flex justify-between"><b>{d.driver_name}</b>{pill(d.verification_status)}</div><p className="text-sm mt-1">{d.phone} • {d.vehicle_number} • {d.vehicle_type}</p><p className="text-sm mt-1">Address: {d.address||'Not provided'} • DL: {d.license_number||'—'} (valid until {formatDate(d.license_valid_until)})</p><p className="text-sm mt-1">RC: {d.rc_number||'—'} • Insurance valid until {formatDate(d.insurance_valid_until)}</p><p className="text-xs text-slate-500 mt-2">Photo: {d.photo_name||'Not uploaded'} • Documents: {(d.document_names||[]).join(', ')||'No document filenames saved'}</p>{d.photo_data&&<img src={d.photo_data} alt={`${d.driver_name} profile`} className="mt-3 h-24 w-24 rounded-full object-cover border-2 border-slate-200"/>}<button className="btn-primary mt-3" onClick={()=>{setDriverReviewId(d.id);setDriverReviewRemark(d.police_remarks||'');}}>Inspect application</button>{driverReviewId===d.id&&<div className="mt-4 rounded-xl bg-slate-50 border p-4"><h4 className="font-bold">Police inspection remarks</h4><p className="text-xs text-slate-500 mt-1">Review the submitted details and document filenames before deciding. Demo mode does not store actual uploaded file bytes.</p><textarea required className="field mt-3" placeholder="Record inspection findings / reason" value={driverReviewRemark} onChange={e=>setDriverReviewRemark(e.target.value)}/><div className="flex flex-wrap gap-2 mt-3"><button className="btn-primary" onClick={()=>decideDriverVerification(d,true)}>Approve verification</button><button className="btn-secondary" onClick={()=>decideDriverVerification(d,false)}>Reject application</button><button className="btn-secondary" onClick={()=>setDriverReviewId('')}>Cancel</button></div></div>}</div>)}</div><div className="bg-white border-2 border-amber-200 rounded-2xl p-6 shadow-card"><div className="flex items-center justify-between gap-3"><h3 className="font-bold flex items-center gap-2 text-amber-900"><FileText className="w-5 h-5"/> NIGHT-DUTY PERMIT APPROVAL</h3><span className="rounded-full bg-amber-100 text-amber-800 px-3 py-1 text-xs font-bold">{pendingPermitCount} awaiting review</span></div><p className="text-sm text-slate-500 mt-1">Independent permit queue. Review driver verification status and requested validity before approving or rejecting night duty.</p><textarea className="field mt-3" placeholder="Officer remarks (optional)" value={permitRemark} onChange={e=>setPermitRemark(e.target.value)}/>{state.permits.filter(isPermitReviewPending).map(p=><div key={p.id} className="border rounded-xl p-4 mt-3"><b>{p.vehicle_number}</b><p className="text-sm mt-1">Requested until {formatDate(p.requested_until)}</p><p className="text-sm mt-1">Applicant: {state.drivers.find(d=>d.id===p.driver_id)?.driver_name||'Driver record unavailable'} • Verification: {state.drivers.find(d=>d.id===p.driver_id)?.verification_status||'Unknown'}</p><button className="btn-primary mt-3" onClick={()=>setPermitReviewId(permitReviewId===p.id?'':p.id)}>{permitReviewId===p.id?'Hide inspection':'Inspect permit application'}</button>{permitReviewId===p.id&&<div className="mt-3 bg-slate-50 border rounded-xl p-4"><p className="text-sm">Inspect driver verification status and requested permit dates before decision.</p><textarea className="field mt-3" placeholder="Police inspection remarks (required for rejection)" value={permitRemark} onChange={e=>setPermitRemark(e.target.value)}/><div className="flex gap-2 mt-3"><button className="btn-primary" onClick={()=>policePermit(p,true)}>Approve night permit</button><button className="btn-secondary" onClick={()=>policePermit(p,false)}>Reject permit</button></div></div>}</div>)}</div></div></div>}
       <div className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-xl p-4 flex gap-2"><AlertTriangle className="w-4 h-4 shrink-0 mt-0.5"/> Current ride workflow is browser-local demo state to validate the UI and lifecycle. Supabase persistence, authenticated user ownership, live geo-matching, secure file uploads and realtime notifications require the backend migration and project configuration before production use.</div>
     </section>
   );
