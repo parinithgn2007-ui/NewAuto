@@ -98,7 +98,7 @@ export async function loadMySecureDriverProfile() {
   if (authError) throw authError;
   if (!auth.user) throw new Error('Sign in to view your driver profile.');
   const { data, error } = await client.from('driver_profiles')
-    .select('id,user_id,full_name,mobile,verification_status,created_at')
+    .select('id,user_id,full_name,mobile,vehicle_number,vehicle_type,verification_status,vehicle_status,created_at')
     .eq('user_id', auth.user.id).maybeSingle();
   if (error) throw error;
   return data;
