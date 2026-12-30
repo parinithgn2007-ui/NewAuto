@@ -99,7 +99,7 @@ export async function loadMySecureDriverProfile() {
   if (authError) throw authError;
   if (!auth.user) throw new Error('Sign in to view your driver profile.');
   const { data, error } = await client.from('driver_profiles')
-    .select('id,user_id,full_name,phone,verification_status,created_at')
+    .select('id,user_id,full_name,mobile,verification_status,created_at')
     .eq('user_id', auth.user.id).maybeSingle();
   if (error) throw error;
   return data;
@@ -113,8 +113,8 @@ export async function saveMySecureDriverProfile({ fullName, phone }) {
   if (!auth.user) throw new Error('Sign in before submitting a driver profile.');
   if (!String(fullName || '').trim()) throw new Error('Full name is required.');
   const { data, error } = await client.from('driver_profiles')
-    .upsert({ user_id: auth.user.id, full_name: String(fullName).trim(), phone: String(phone || '').trim() }, { onConflict: 'user_id' })
-    .select('id,user_id,full_name,phone,verification_status,created_at').single();
+    .upsert({ user_id: auth.user.id, full_name: String(fullName).trim(), mobile: String(phone || '').trim() }, { onConflict: 'user_id' })
+    .select('id,user_id,full_name,mobile,verification_status,created_at').single();
   if (error) throw error;
   return data;
 }
