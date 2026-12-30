@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { extractQrToken } from '../src/lib/securePs05Service.js';
+import { extractQrToken } from '../src/lib/qrToken.js';
 
 const valid = 'a4f6b0b1-7a29-4d22-8a3f-2bb5c6d7e8f9';
 
