@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { LogIn, UserPlus, ShieldCheck, LoaderCircle } from 'lucide-react';
 import { signInAccount, signUpAccount, signOutAccount, getCurrentUserRoles } from '../lib/authService';
-import { loadMySecureDriverProfile, saveMySecureDriverProfile, uploadMyDriverDocument } from '../lib/securePs05Service';
+import { loadMySecureDriverProfile, saveMySecureDriverProfile, uploadMyDriverDocument, registerSecureDriver, applySecureNightPermit } from '../lib/securePs05Service';
 
 /**
  * Standalone auth panel. Integrate into App shell only after the Stage 1 SQL
@@ -27,6 +27,14 @@ export default function AuthPanel({ session = null, onAuthenticated, onSignedOut
   const [profileError, setProfileError] = useState('');
   const [documentType, setDocumentType] = useState('license');
   const [documentFile, setDocumentFile] = useState(null);
+  const [vehicleNumber, setVehicleNumber] = useState('');
+  const [vehicleType, setVehicleType] = useState('Auto Rickshaw');
+  const [licenseNumber, setLicenseNumber] = useState('');
+  const [licenseExpiry, setLicenseExpiry] = useState('');
+  const [rcNumber, setRcNumber] = useState('');
+  const [insuranceExpiry, setInsuranceExpiry] = useState('');
+  const [address, setAddress] = useState('');
+  const [permitExpiry, setPermitExpiry] = useState('');
 
   useEffect(() => {
     let active = true;
@@ -162,6 +170,22 @@ export default function AuthPanel({ session = null, onAuthenticated, onSignedOut
           <label className="block text-sm">Phone<input className="field mt-1" type="tel" value={profilePhone} onChange={e=>setProfilePhone(e.target.value)} /></label>
           <p className="text-xs">Profile status: {driverProfile?.verification_status || 'Not submitted'}</p>
           <button className="btn-primary" type="submit" disabled={profileBusy}>{profileBusy ? 'Saving…' : 'Save secure driver profile'}</button>
+        </form>
+        <form className="mt-5 border-t pt-4 space-y-3" onSubmit={async(e)=>{e.preventDefault();setProfileBusy(true);setProfileError('');setProfileMessage('');try{await registerSecureDriver({driver_name:profileName,phone:profilePhone,address,license_number:licenseNumber,license_valid_until:licenseExpiry,vehicle_number:vehicleNumber,vehicle_type:vehicleType,rc_number:rcNumber,insurance_valid_until:insuranceExpiry});setProfileMessage('Driver and vehicle registration submitted for police verification.');}catch(err){setProfileError(err.message||'Registration failed.');}finally{setProfileBusy(false);}}}>
+          <h4 className="font-semibold text-slate-800">Vehicle & document details</h4>
+          <label className="block text-sm">Address<input className="field mt-1" value={address} onChange={e=>setAddress(e.target.value)} required /></label>
+          <label className="block text-sm">Vehicle registration number<input className="field mt-1" value={vehicleNumber} onChange={e=>setVehicleNumber(e.target.value.toUpperCase())} required /></label>
+          <label className="block text-sm">Vehicle type<select className="field mt-1" value={vehicleType} onChange={e=>setVehicleType(e.target.value)}><option>Auto Rickshaw</option><option>Electric Auto</option></select></label>
+          <label className="block text-sm">Driving licence number<input className="field mt-1" value={licenseNumber} onChange={e=>setLicenseNumber(e.target.value)} required /></label>
+          <label className="block text-sm">Licence valid until<input className="field mt-1" type="date" value={licenseExpiry} onChange={e=>setLicenseExpiry(e.target.value)} required /></label>
+          <label className="block text-sm">RC number<input className="field mt-1" value={rcNumber} onChange={e=>setRcNumber(e.target.value)} required /></label>
+          <label className="block text-sm">Insurance valid until<input className="field mt-1" type="date" value={insuranceExpiry} onChange={e=>setInsuranceExpiry(e.target.value)} required /></label>
+          <button className="btn-primary" type="submit" disabled={profileBusy}>{profileBusy?'Submitting…':'Submit driver & vehicle for police review'}</button>
+        </form>
+        <form className="mt-4 border-t pt-4 space-y-3" onSubmit={async(e)=>{e.preventDefault();setProfileBusy(true);setProfileError('');setProfileMessage('');try{await applySecureNightPermit(permitExpiry);setProfileMessage('Night permit application submitted for police approval.');}catch(err){setProfileError(err.message||'Permit application failed.');}finally{setProfileBusy(false);}}}>
+          <h4 className="font-semibold text-slate-800">Night permit</h4>
+          <label className="block text-sm">Requested validity date<input className="field mt-1" type="date" value={permitExpiry} onChange={e=>setPermitExpiry(e.target.value)} required /></label>
+          <button className="btn-secondary" type="submit" disabled={profileBusy}>{profileBusy?'Submitting…':'Apply for night permit'}</button>
         </form>
         <div className="mt-4 grid sm:grid-cols-2 gap-3">
           <label className="block text-sm">Document type<select className="field mt-1" value={documentType} onChange={e=>setDocumentType(e.target.value)}><option value="license">Driving licence</option><option value="registration">Vehicle RC</option><option value="insurance">Insurance</option><option value="photo">Driver photograph</option><option value="other">Other</option></select></label>
